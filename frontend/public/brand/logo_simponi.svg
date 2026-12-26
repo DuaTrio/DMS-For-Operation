@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1332" height="516" viewBox="0 0 1332 516">
+  <path fill="#E27228" d="M150 42H322C285 55 258 82 258 128V318Q258 340 236 340H60Q38 340 38 318V154C38 92 88 42 150 42Z"/>
+  <path fill="#0B547A" d="M160 178H338Q360 178 360 200V362C360 422 312 470 252 470H80C116 458 138 432 138 386V200Q138 178 160 178Z"/>
+  <path fill="#07232F" d="M160 178H258V318Q258 340 236 340H138V200Q138 178 160 178Z"/>
+  <text x="392" y="294" fill="#0B547A" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="157" textLength="906" lengthAdjust="spacingAndGlyphs">BNI Simponi</text>
+</svg>

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype DMS</title>
+<style>
+:root{--teal:#0f4c58;--teal2:#17707f;--orange:#f26b21;--bg:#f3f5f6;--line:#dde3e5;--ink:#16262b;--mute:#5d6f75}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+aside{background:var(--teal);color:#fff;padding:18px 12px}
+aside h1{font-size:15px;margin:0 8px 18px;letter-spacing:.04em}aside h1 b{color:#ff9a5c}
+nav a{display:block;color:#d5e6e9;text-decoration:none;padding:9px 12px;border-radius:6px;border-left:3px solid transparent}
+nav a.on{background:#ffffff1c;color:#fff;border-left-color:var(--orange)}
+header{display:flex;gap:12px;align-items:center;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header input{flex:1;min-width:180px}
+main{padding:20px}
+h2{margin:0 0 14px;font-size:20px;color:var(--teal)}h3{margin:0 0 10px;font-size:14px}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+button{cursor:pointer}button.p{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600}
+button.s{padding:3px 8px;font-size:12px}button:disabled{opacity:.45;cursor:default}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.grid .card{margin:0}
+.grid{margin-bottom:14px}
+.kpi{font-size:30px;font-weight:600;color:var(--teal)}.mute{color:var(--mute);font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}
+td input,td select{padding:4px 6px;font-size:12px}
+.bar{display:grid;grid-template-columns:130px 1fr 36px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.track{height:12px;background:#eaeff0;border-radius:4px}.fill{height:100%;background:var(--teal2);border-radius:0 4px 4px 0}
+.badge{padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.ok{background:#dff3e3;color:#12602a}.wait{background:#fff0d6;color:#7a4b00}.bad{background:#fde2e2;color:#96201f}
+.drop{border:2px dashed #9fb8bd;border-radius:10px;padding:26px;text-align:center;background:#fff;margin-bottom:14px}
+.drop.over{border-color:var(--orange);background:#fff6f0}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:#fff;box-shadow:-8px 0 30px #0003;padding:20px;overflow:auto;display:none}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}.tl div{margin-bottom:12px}
+code{font-size:12px;word-break:break-all}
+#note{background:#fff6e8;border-bottom:1px solid #f0d9b0;padding:6px 20px;font-size:12px;grid-column:1/-1}
+body{grid-template-rows:auto 1fr}
+@media(max-width:800px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr}nav{display:flex;overflow:auto}nav a{white-space:nowrap}}
+</style>
+</head>
+<body>
+<div id="note"><b>Prototype desain</b> · data contoh, disimpan di memori browser saja. Tidak ada file yang dikirim atau disimpan; muat ulang halaman untuk mengatur ulang.</div>
+<aside><h1>SIMPONI DPLK <b>DMS</b></h1><nav id="nav"></nav></aside>
+<div>
+  <header>
+    <input id="q" type="search" placeholder="Cari nama file, jenis, bulan, tahun, NOKOL, perusahaan…" aria-label="Pencarian global">
+    <button id="bell" aria-label="Notifikasi">🔔</button>
+    <select id="role" aria-label="Simulasi role"><option value="admin">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option></select>
+  </header>
+  <main id="main"></main>
+</div>
+<div id="drawer"></div>
+<script>
+const MONTHS=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
+const ALIAS=[['JANUARI','JAN','JANUARY'],['FEBRUARI','FEB','FEBRUARY'],['MARET','MAR','MARCH'],['APRIL','APR'],['MEI','MAY'],['JUNI','JUN','JUNE'],['JULI','JUL','JULY'],['AGUSTUS','AGU','AGS','AUG','AUGUST'],['SEPTEMBER','SEP','SEPT'],['OKTOBER','OKT','OCT','OCTOBER'],['NOVEMBER','NOV'],['DESEMBER','DES','DEC','DECEMBER']];
+let cats=['BUREKOL','MAINTENANCE','SETORAN','SPLIT'];
+const COMPANIES={'123456789':'PT MAJU JAYA','223344556':'PT SINAR ABADI','334455667':'PT NUSA KARYA','445566778':'PT MAJU JAYA'};
+const EXT=['xlsx','xls','csv','pdf','docx'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=s=>s.toUpperCase().replace(/\./g,'').replace(/[\\/:*?"<>|\x00-\x1f\s_]+/g,'_').replace(/^_+|_+$/g,'');
+const size=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.ceil(b/1e3)+' KB';
+const now=()=>new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+const user=()=>({admin:'Admin',operator:'Operator A',viewer:'Viewer'})[role.value];
+const folder=d=>`/${d.cat}/${d.year}/${clean(COMPANIES[d.nokol])}`;
+
+/* ---------- klasifikasi dari nama file ---------- */
+function classify(path){
+  const name=path.split('/').pop(), ext=(name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
+  const text=path.replace(/\.[^.]+$/,'').toUpperCase(), tok=text.split(/[^A-Z0-9]+/);
+  const found=cats.filter(c=>tok.includes(c));
+  let months=ALIAS.map((a,i)=>a.some(x=>tok.includes(x))?i+1:0).filter(Boolean), year=null;
+  const num=text.match(/(?<!\d)(0[1-9]|1[0-2])[-_ ](20\d\d)(?!\d)/)||null, ym=text.match(/(?<!\d)(20\d\d)[-_ ]?(0[1-9]|1[0-2])(?!\d)/);
+  if(!months.length&&num){months=[+num[1]];year=+num[2]} else if(!months.length&&ym){months=[+ym[2]];year=+ym[1]}
+  year=year||+(tok.find(t=>/^20\d\d$/.test(t))||0)||null;
+  const nokol=tok.find(t=>Object.hasOwn(COMPANIES,t))||'';
+  return {original:name,ext,cat:found.length===1?found[0]:'',month:months.length===1?months[0]:0,year,nokol};
+}
+const complete=d=>d.cat&&d.month&&d.year&&d.nokol;
+function fileName(d,taken){
+  const base=`DATA_${clean(d.cat)}_${MONTHS[d.month-1]}_${d.year}_${d.nokol}_${clean(COMPANIES[d.nokol])}`;
+  let n=`${base}.${d.ext}`,i=1;
+  while(taken.has((folder(d)+'/'+n).toLowerCase()))n=`${base}_${String(++i).padStart(2,'0')}.${d.ext}`;
+  return n;
+}
+const taken=except=>new Set(docs.filter(d=>d!==except).map(d=>(folder(d)+'/'+d.name).toLowerCase()));
+
+/* ---------- data contoh ---------- */
+let docs=[],seq=0;
+function addDoc(d,by,when){
+  d.id=`DOC-${d.year}-${String(++seq).padStart(6,'0')}`;d.name=fileName(d,taken());d.by=by;d.at=when;
+  d.log=[[when,by,'Dokumen diunggah: '+d.original],[when,'Sistem','Klasifikasi: '+d.cat],[when,'Sistem','Rename otomatis: '+d.name],[when,'Sistem','Disimpan ke '+folder(d)]];
+  docs.unshift(d);
+}
+const nk=Object.keys(COMPANIES);
+for(let i=0;i<48;i++)addDoc({original:`scan_${1000+i}.xlsx`,ext:['xlsx','xlsx','pdf','csv'][i%4],cat:cats[(i*7+i%3)%4],month:i%12+1,year:i%5?2026:2025,nokol:nk[(i*5)%4],size:40000+(i*97531)%2400000},i%3?'Operator A':'Operator B',`${i%27+1} Des 2026, 09.${String(i).padStart(2,'0')}`);
+const fresh=new Set(docs.slice(0,6));
+
+/* ---------- navigasi ---------- */
+const PAGES={dashboard:'Dashboard',documents:'Document Management',tracker:'Tracker',upload:'Upload Documents',settings:'Settings'};
+let page='dashboard',filt={cat:'',year:'',month:'',nokol:''},pg=0,batch=[],sel=new Set(),report=null,busy=false;
+function go(p){page=p;drawer.style.display='none';render()}
+function render(){
+  if(page==='settings'&&role.value!=='admin'||page==='upload'&&role.value==='viewer')page='dashboard';
+  nav.innerHTML=Object.entries(PAGES).filter(([k])=>!(k==='settings'&&role.value!=='admin')&&!(k==='upload'&&role.value==='viewer')).map(([k,v])=>`<a href="#" class="${k===page?'on':''}" data-p="${k}">${v}</a>`).join('');
+  main.innerHTML=`<h2>${PAGES[page]}</h2>`+VIEWS[page]();
+  if(page==='documents')table();if(page==='tracker')trackList();
+}
+const count=f=>docs.reduce((m,d)=>(m[f(d)]=(m[f(d)]||0)+1,m),{});
+const bars=o=>{const max=Math.max(...Object.values(o),1);return Object.entries(o).map(([k,v])=>`<div class="bar" title="${esc(k)}: ${v} dokumen"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><span>${v}</span></div>`).join('')};
+function donut(o){
+  const col=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'];let es=Object.entries(o);
+  if(es.length>8)es=[...es.slice(0,7),['Lainnya',es.slice(7).reduce((a,e)=>a+e[1],0)]];
+  let at=0;const stops=es.map(([k,v],i)=>{const a=at;at+=v/docs.length*360;return `${col[i]} ${a}deg ${at-1.5}deg,#fff ${at-1.5}deg ${at}deg`});
+  return `<div class="row" style="gap:20px"><div style="width:140px;height:140px;border-radius:50%;background:conic-gradient(${stops});-webkit-mask:radial-gradient(circle,transparent 42px,#000 43px)" role="img" aria-label="Distribusi per jenis dokumen"></div><div>${es.map(([k,v],i)=>`<div><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${col[i]}"></span> ${esc(k)} <b>${v}</b> <span class="mute">${Math.round(v/docs.length*100)}%</span></div>`).join('')}</div></div>`;
+}
+const VIEWS={
+dashboard(){
+  const used=docs.reduce((a,d)=>a+d.size,0)+182e9,total=500e9,p=used/total*100;
+  const k=(l,v)=>`<div class="card"><div class="mute">${l}</div><div class="kpi">${v}</div></div>`;
+  const ev=docs.flatMap(d=>d.log.map(l=>[...l,d])).slice(0,7);
+  return `<div class="grid">${k('Total dokumen',docs.length)}${k('Perusahaan',new Set(Object.values(COMPANIES)).size)}${k('Nomor kolektif',nk.length)}${k('Baru diunggah',fresh.size)}</div>
+  <div class="card"><h3>Storage</h3><div class="track" style="height:16px" role="progressbar" aria-valuenow="${p.toFixed(0)}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${p}%"></div></div>
+  <div class="row" style="justify-content:space-between;margin:8px 0 0"><span>Terpakai <b>${size(used)}</b> (${p.toFixed(1)}%)</span><span>Tersedia <b>${size(total-used)}</b></span><span>Total <b>${size(total)}</b></span></div><div class="mute">Angka contoh. Sumber kapasitas asli bergantung pada server storage.</div></div>
+  <div class="grid"><div class="card"><h3>Per jenis dokumen</h3>${donut(count(d=>d.cat))}</div><div class="card"><h3>Per tahun</h3>${bars(count(d=>d.year))}</div><div class="card"><h3>Per perusahaan</h3>${bars(count(d=>COMPANIES[d.nokol]))}</div></div>
+  <div class="card"><h3>Aktivitas terbaru</h3>${ev.map(e=>`<div>${esc(e[1])} · ${esc(e[2])} <span class="mute">${e[0]}</span></div>`).join('')}</div>`;
+},
+documents(){
+  const o=(k,list,l)=>`<select data-f="${k}" aria-label="${l}"><option value="">${l}: semua</option>${list.map(([v,t])=>`<option value="${esc(v)}" ${filt[k]==v?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+  const tree={};docs.forEach(d=>((tree[d.cat]??={})[d.year]??=new Set()).add(clean(COMPANIES[d.nokol])));
+  return `<div class="row">${o('cat',cats.map(c=>[c,c]),'Jenis')}${o('month',MONTHS.map((m,i)=>[i+1,m]),'Bulan')}${o('year',[2027,2026,2025].map(y=>[y,y]),'Tahun')}${o('nokol',nk.map(n=>[n,n+' · '+COMPANIES[n]]),'NOKOL')}</div>
+  <details class="card"><summary>Struktur direktori</summary>${Object.entries(tree).map(([c,ys])=>`<details style="margin-left:14px"><summary>📁 ${esc(c)}</summary>${Object.entries(ys).map(([y,s])=>`<div style="margin-left:28px">📁 ${y}<div style="margin-left:18px">${[...s].map(x=>'📁 '+esc(x)).join('<br>')}</div></div>`).join('')}</details>`).join('')}</details>
+  <div class="card" id="tbl"></div>`;
+},
+tracker(){
+  return `<div class="row"><select id="tu"><option value="">Pengguna: semua</option><option>Admin</option><option>Operator A</option><option>Operator B</option><option>Sistem</option></select><select id="tc"><option value="">Kategori: semua</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select><input id="tn" placeholder="NOKOL"><input id="td" placeholder="Tanggal, mis. 12 Des"></div><div class="card wrap" id="trk"></div>`;
+},
+upload(){
+  const n=s=>batch.filter(b=>b.status===s).length;
+  return `<div class="drop" id="drop"><b>Tarik file atau folder ke sini</b><div class="mute">Hanya nama file yang dibaca. ZIP dan pembacaan isi dokumen baru ada di aplikasi sebenarnya.</div><div class="row" style="justify-content:center;margin:12px 0 0"><button id="bf">Pilih file</button><button id="bd">Pilih folder</button><button id="demo">Muat contoh</button></div><input type="file" id="fi" multiple hidden><input type="file" id="di" webkitdirectory hidden></div>
+  ${batch.length?`<div class="card"><h3>Upload Preview — ${batch.length} file</h3>
+  <div class="row"><span class="badge ok">${n('ready')} siap</span><span class="badge wait">${n('pending')} perlu klasifikasi</span><span class="badge wait">${n('duplicate')} duplikat</span><span class="badge bad">${n('invalid')} tidak valid</span><span class="badge ok">${n('success')} tersimpan</span><span class="badge bad">${n('failed')} gagal</span></div>
+  <div class="row">Terapkan ke ${sel.size} terpilih: ${picker('bulk',{})}<button id="apply" ${sel.size?'':'disabled'}>Terapkan</button></div>
+  <div class="wrap"><table><tr><th><input type="checkbox" id="all" aria-label="Pilih semua" ${sel.size===batch.length?'checked':''}></th><th>Status</th><th>Nama asli</th><th>Jenis</th><th>Bulan</th><th>Tahun</th><th>NOKOL · Perusahaan</th><th>Nama usulan</th><th>Folder tujuan</th></tr>${rows()}</table></div>
+  <div class="row" style="margin:12px 0 0"><button class="p" id="confirm" ${n('ready')&&!busy?'':'disabled'}>Konfirmasi & simpan ${n('ready')} file</button>${n('failed')?'<button id="retry">Retry yang gagal</button>':''}${n('duplicate')?'<button id="keep">Tetap simpan duplikat</button>':''}<button id="clear" ${busy?'disabled':''}>Batalkan batch</button></div></div>`:''}
+  ${report?`<div class="card"><h3>Laporan upload</h3><div>Diproses ${report.total} · Berhasil ${report.ok} · Gagal ${report.fail} · Perlu klasifikasi ${report.pend} · Duplikat ${report.dup} · Tersimpan ${size(report.bytes)}</div><button id="csv" style="margin-top:8px">Unduh laporan CSV</button></div>`:''}`;
+},
+settings(){
+  return `<div class="grid"><div class="card"><h3>Kategori dokumen</h3>${cats.map(c=>`<div class="row" style="justify-content:space-between"><span>${esc(c)}</span><span><button class="s" data-ren="${esc(c)}">Ubah</button> <button class="s" data-del="${esc(c)}">Hapus</button></span></div>`).join('')}<div class="row"><input id="nc" placeholder="Kategori baru"><button id="addc">Tambah</button></div></div>
+  <div class="card"><h3>Koneksi storage</h3><div class="row"><select aria-label="Protokol"><option>SFTP</option><option>FTPS</option><option>FTP (tidak terenkripsi)</option></select><input placeholder="Host"><input placeholder="Port" value="22"><input placeholder="Username"><input type="password" placeholder="Password" disabled><input value="/ROOT_STORAGE" aria-label="Root path"></div><button disabled>Test Connection</button> <span class="mute">Nonaktif di prototype.</span></div>
+  <div class="card"><h3>Template</h3><div class="mute">Folder</div><code>{KATEGORI}/{TAHUN}/{PERUSAHAAN}</code><div class="mute" style="margin-top:8px">Nama file</div><code>DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}.{ext}</code></div></div>`;
+}};
+
+/* ---------- tabel dokumen & detail ---------- */
+function matches(){
+  const words=q.value.toLowerCase().split(/\s+/).filter(Boolean);
+  return docs.filter(d=>{const h=`${d.name} ${d.original} ${d.cat} ${MONTHS[d.month-1]} ${d.year} ${d.nokol} ${COMPANIES[d.nokol]}`.toLowerCase();
+    return words.every(w=>h.includes(w))&&Object.entries(filt).every(([k,v])=>!v||d[k]==v)});
+}
+function table(){
+  const m=matches(),n=Math.max(1,Math.ceil(m.length/10));pg=Math.min(pg,n-1);
+  tbl.innerHTML=`<div class="row"><b>${m.length} dokumen</b></div><div class="wrap"><table><tr><th>Nama file</th><th>Jenis</th><th>Bulan</th><th>Tahun</th><th>NOKOL</th><th>Perusahaan</th><th>Ukuran</th><th>Diunggah</th></tr>${m.slice(pg*10,pg*10+10).map(d=>`<tr><td><a href="#" data-open="${d.id}">${esc(d.name)}</a></td><td>${esc(d.cat)}</td><td>${MONTHS[d.month-1]}</td><td>${d.year}</td><td>${d.nokol}</td><td>${COMPANIES[d.nokol]}</td><td>${size(d.size)}</td><td>${d.at}</td></tr>`).join('')||'<tr><td colspan="8">Tidak ada dokumen yang cocok.</td></tr>'}</table></div><div class="row" style="margin:10px 0 0"><button data-pg="-1" ${pg?'':'disabled'}>‹ Sebelumnya</button><span>Halaman ${pg+1} dari ${n}</span><button data-pg="1" ${pg<n-1?'':'disabled'}>Berikutnya ›</button></div>`;
+}
+function picker(id,v){
+  const o=(k,list,l)=>`<select data-k="${k}" data-id="${id}" aria-label="${l}"><option value="">${l}</option>${list.map(([x,t])=>`<option value="${esc(x)}" ${v[k]==x?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+  return [o('cat',cats.map(c=>[c,c]),'Jenis'),o('month',MONTHS.map((m,i)=>[i+1,m]),'Bulan'),o('year',[2025,2026,2027,2028].map(y=>[y,y]),'Tahun'),o('nokol',nk.map(n=>[n,n+' · '+COMPANIES[n]]),'NOKOL')];
+}
+function open_(id){
+  const d=docs.find(x=>x.id===id),ro=role.value==='viewer';
+  drawer.style.display='block';
+  drawer.innerHTML=`<button id="close">Tutup</button><h3 style="margin-top:14px"><code>${esc(d.name)}</code></h3>
+  <p><b>${d.id}</b><br>Nama asli: ${esc(d.original)}<br>Lokasi: <code>${esc(folder(d))}</code><br>Ukuran: ${size(d.size)} · Pengunggah: ${d.by}<br>Status: <span class="badge ok">Tersimpan</span></p>
+  ${ro?'':`<h3>Ubah metadata (rename & pindah otomatis)</h3><div class="row">${picker('edit',d).join('')}</div><div class="row"><button class="p" data-save="${id}">Simpan perubahan</button><button data-rm="${id}">Hapus</button></div>`}
+  <h3>Riwayat</h3><div class="tl">${d.log.map(l=>`<div>${esc(l[2])}<div class="mute">${l[0]} · ${l[1]}</div></div>`).join('')}</div>`;
+}
+function trackList(){
+  const ev=docs.flatMap(d=>d.log.map(l=>[...l,d])).filter(([t,u,,d])=>(!tu.value||u===tu.value)&&(!tc.value||d.cat===tc.value)&&d.nokol.includes(tn.value)&&t.toLowerCase().includes(td.value.toLowerCase()));
+  trk.innerHTML=`<div class="mute">${ev.length} aktivitas, menampilkan maksimal 50</div><table><tr><th>Waktu</th><th>Pengguna</th><th>Document ID</th><th>Aktivitas</th></tr>${ev.slice(0,50).map(([t,u,a,d])=>`<tr><td>${t}</td><td>${u}</td><td><a href="#" data-open="${d.id}">${d.id}</a></td><td>${esc(a)}</td></tr>`).join('')}</table>`;
+}
+
+/* ---------- upload ---------- */
+function evaluate(){
+  const used=taken(),seen=new Set();
+  batch.forEach(b=>{
+    if(b.status==='success')return;
+    const key=b.original+'|'+b.size;
+    b.proposed=b.target='';
+    if(!EXT.includes(b.ext)||!b.size){b.status='invalid';return}
+    if(seen.has(key)&&!b.keep){b.status='duplicate';return}seen.add(key);
+    if(!complete(b)){b.status='pending';return}
+    b.target=folder(b);b.proposed=fileName(b,used);used.add((b.target+'/'+b.proposed).toLowerCase());
+    if(b.status!=='failed')b.status='ready';
+  });
+}
+function rows(){
+  const L={ready:['ok','Siap'],pending:['wait','Perlu klasifikasi'],duplicate:['wait','Duplikat'],invalid:['bad','Tidak valid'],success:['ok','Tersimpan'],failed:['bad','Gagal']};
+  return batch.slice(0,100).map((b,i)=>`<tr><td><input type="checkbox" data-sel="${i}" ${sel.has(i)?'checked':''} aria-label="Pilih baris"></td><td><span class="badge ${L[b.status][0]}">${L[b.status][1]}</span></td><td>${esc(b.original)}</td>${picker(i,b).map(s=>`<td>${b.status==='success'?s.replace('<select','<select disabled'):s}</td>`).join('')}<td>${esc(b.proposed)||'—'}</td><td>${esc(b.target)||'—'}</td></tr>`).join('')+(batch.length>100?`<tr><td colspan="9">${batch.length-100} baris lain (paginasi di aplikasi asli).</td></tr>`:'');
+}
+function addFiles(list){
+  if(busy)return;
+  list.forEach(f=>batch.push({...classify(f.path),size:f.size,status:''}));report=null;evaluate();render();
+}
+const demo=()=>addFiles([['SETORAN_Januari_2026_123456789.xlsx',84000],['burekol feb 2026 223344556.xlsx',120000],['SPLIT_2026-03_334455667.csv',9000],['MAINTENANCE/2026/445566778 april.pdf',310000],['SETORAN_Januari_2026_123456789.xlsx',84000],['laporan akhir.xlsx',50000],['foto.exe',2000],['BUREKOL_MEI_2026_999999999.xlsx',70000]].map(([path,size])=>({path,size})));
+function process(){
+  const q_=batch.filter(b=>b.status==='ready');let i=0;busy=true;render();
+  const t=setInterval(()=>{
+    const b=q_[i++];
+    if(b){
+      // simulasi satu kegagalan jaringan agar alur retry terlihat
+      if(i===2&&!b.retried){b.status='failed'}else{const d={original:b.original,ext:b.ext,cat:b.cat,month:b.month,year:b.year,nokol:b.nokol,size:b.size};addDoc(d,user(),now());fresh.add(d);b.proposed=d.name;b.status='success'}
+    }
+    if(i>=q_.length){clearInterval(t);busy=false;sel.clear();
+      const n=s=>batch.filter(b=>b.status===s).length;
+      report={total:batch.length,ok:n('success'),fail:n('failed'),pend:n('pending'),dup:n('duplicate'),bytes:batch.filter(b=>b.status==='success').reduce((a,b)=>a+b.size,0)}}
+    if(page==='upload')render();
+  },Math.max(20,Math.min(350,3000/q_.length)));
+}
+function csv(){
+  const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+[['nama_asli','status','nama_baru','folder'],...batch.map(b=>[b.original,b.status,b.proposed,b.target])].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));
+  a.download='laporan-upload.csv';a.click();URL.revokeObjectURL(a.href);
+}
+async function walk(entry,prefix,out){
+  if(entry.isFile){const f=await new Promise((r,j)=>entry.file(r,j));out.push({path:prefix+f.name,size:f.size});return}
+  const rd=entry.createReader();let part;
+  do{part=await new Promise((r,j)=>rd.readEntries(r,j));for(const e of part)await walk(e,prefix+entry.name+'/',out)}while(part.length);
+}
+
+/* ---------- event ---------- */
+const val=(k,v)=>k==='month'||k==='year'?+v:v;
+document.addEventListener('click',e=>{
+  const t=e.target.closest('a,button');if(!t)return;const s=t.dataset;
+  if(t.tagName==='A')e.preventDefault();
+  if(s.p)go(s.p);
+  else if(s.open)open_(s.open);
+  else if(s.pg){pg+=+s.pg;table()}
+  else if(t.id==='close')drawer.style.display='none';
+  else if(t.id==='bell')alert(`${batch.filter(b=>b.status==='pending').length} file menunggu klasifikasi.`);
+  else if(s.save){
+    const d=docs.find(x=>x.id===s.save),next={...d};
+    drawer.querySelectorAll('[data-id=edit]').forEach(x=>next[x.dataset.k]=val(x.dataset.k,x.value));
+    if(!complete(next))return alert('Metadata belum lengkap.');
+    if(['cat','month','year','nokol'].every(k=>next[k]==d[k]))return;
+    const before=folder(d)+'/'+d.name;next.name=fileName(next,taken(d));Object.assign(d,next);
+    d.log=[...d.log,[now(),user(),`Metadata diubah. ${before} → ${folder(d)}/${d.name}`]];render();open_(d.id);
+  }
+  else if(s.rm){if(confirm('Pindahkan dokumen ini ke Trash?')){docs=docs.filter(d=>d.id!==s.rm);go(page)}}
+  else if(t.id==='bf')fi.click();else if(t.id==='bd')di.click();else if(t.id==='demo')demo();
+  else if(t.id==='apply'){
+    const set={};main.querySelectorAll('[data-id=bulk]').forEach(x=>{if(x.value)set[x.dataset.k]=val(x.dataset.k,x.value)});
+    sel.forEach(i=>{if(batch[i].status!=='success')Object.assign(batch[i],set)});evaluate();render();
+  }
+  else if(t.id==='confirm')process();
+  else if(t.id==='retry'){batch.forEach(b=>{if(b.status==='failed'){b.retried=true;b.status='ready'}});process()}
+  else if(t.id==='keep'){batch.forEach(b=>{if(b.status==='duplicate')b.keep=true});evaluate();render()}
+  else if(t.id==='clear'){batch=[];sel.clear();report=null;render()}
+  else if(t.id==='csv')csv();
+  else if(t.id==='addc'){const c=clean(nc.value);if(c&&!cats.includes(c)){cats.push(c);render()}}
+  else if(s.ren){const c=clean(prompt('Nama baru untuk '+s.ren,s.ren)||'');if(c&&!cats.includes(c)){if(docs.some(d=>d.cat===s.ren))return alert('Kategori sudah dipakai. Di aplikasi asli, perubahan ini memerlukan job pemindahan dokumen.');cats[cats.indexOf(s.ren)]=c;batch.forEach(b=>{if(b.cat===s.ren)b.cat=c});evaluate();render()}}
+  else if(s.del){if(docs.some(d=>d.cat===s.del))return alert('Tidak bisa dihapus: masih ada dokumen di kategori ini.');cats=cats.filter(c=>c!==s.del);batch.forEach(b=>{if(b.cat===s.del)b.cat=''});evaluate();render()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,s=t.dataset;
+  if(t.id==='role')return go(page);
+  if(t.id==='fi'||t.id==='di')return addFiles([...t.files].map(f=>({path:f.webkitRelativePath||f.name,size:f.size})));
+  if(t.id==='all'){sel=new Set(t.checked?batch.keys():[]);render()}
+  else if(s.sel){t.checked?sel.add(+s.sel):sel.delete(+s.sel);const v={};main.querySelectorAll('[data-id=bulk]').forEach(x=>v[x.dataset.k]=x.value);render();main.querySelectorAll('[data-id=bulk]').forEach(x=>x.value=v[x.dataset.k])}
+  else if(s.f){filt[s.f]=t.value;pg=0;table()}
+  else if(page==='upload'&&s.k&&s.id!=='bulk'&&s.id!=='edit'){batch[+s.id][s.k]=val(s.k,t.value);evaluate();render()}
+});
+document.addEventListener('input',e=>{
+  if(e.target===q){pg=0;if(page!=='documents')go('documents');else table()}
+  else if(['tu','tc','tn','td'].includes(e.target.id))trackList();
+});
+for(const ev of ['dragover','dragleave','drop'])document.addEventListener(ev,async e=>{
+  e.preventDefault();const d=e.target.closest?.('#drop');
+  d?.classList.toggle('over',ev==='dragover');
+  if(ev!=='drop'||!d)return;
+  const entries=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry()).filter(Boolean),out=[];
+  for(const x of entries)await walk(x,'',out);
+  addFiles(out);
+});
+render();
+</script>
+</body>
+</html>
