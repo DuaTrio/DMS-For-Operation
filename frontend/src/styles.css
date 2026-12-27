@@ -112,7 +112,7 @@ th[aria-sort] .sort{color:var(--teal)}
 .sort span{font-size:10px}
 .nokol,.period{position:relative}.nokol{min-width:200px}.nokol input{width:100%}
 .wrap:has(.nokol-list){overflow:visible}
-.nokol-list,.popover{position:absolute;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0820281f;color:var(--ink);font-size:13px}
+.nokol-list{position:absolute;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0820281f;color:var(--ink);font-size:13px}
 .nokol-list{width:max(100%,300px)}
 .nokol-list ul{list-style:none;margin:0;padding:4px;max-height:264px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .nokol-list li{display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:6px;cursor:pointer}
@@ -122,18 +122,6 @@ th[aria-sort] .sort{color:var(--teal)}
 .nokol-list .company{min-width:0;overflow-wrap:anywhere}
 .nokol-list mark{background:#f0582033;color:inherit;border-radius:2px}
 .nokol-list .note{padding:8px 12px;color:var(--mute);font-size:12px}
-.period>button{justify-content:space-between;gap:8px;white-space:nowrap}
-.popover{display:flex;width:min(460px,calc(100vw - 32px));padding:8px;gap:8px}
-.popover ul{list-style:none;margin:0;padding:0 8px 0 0;border-right:1px solid var(--line);flex:none}
-.popover ul button,.popover .months button{width:100%;border-color:transparent;min-height:32px;padding:4px 8px}
-.popover ul button{justify-content:flex-start;white-space:nowrap}
-.popover [aria-pressed="true"]{background:#0068801a;color:var(--teal);font-weight:600}
-.popover .custom{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
-.popover .year,.popover .actions{display:flex;justify-content:space-between;gap:8px}
-.popover .months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.popover .range{display:grid;grid-template-columns:1fr 1fr;gap:8px}.popover .range input{width:100%;min-width:0}
-@media(max-width:560px){.popover{flex-direction:column}.popover ul{display:grid;grid-template-columns:1fr 1fr;border-right:0;padding:0}}
-.period.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}.period.field>button,.popover{font-size:13px;color:var(--ink)}
 .pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
 .pagehead h2{margin:0}.pagehead p{margin:2px 0 0;color:var(--mute)}
 a.btn.primary{background:var(--orange-ink);border-color:var(--orange-ink);color:#fff;font-weight:600}
@@ -165,3 +153,33 @@ dialog::backdrop{background:#08202866}dialog h3{font-size:15px}dialog dl{display
 @media(max-width:900px){.sheet fieldset{grid-template-columns:1fr}}
 dialog.rename{overflow:visible}.rename .filename{overflow-wrap:anywhere;margin:4px 0 12px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair input,.pair select{width:100%;min-width:0}
+.period.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.period>button{justify-content:space-between;gap:8px;white-space:nowrap;font-size:13px;color:var(--ink)}.period>button[aria-expanded="true"]{border-color:var(--teal)}
+.popover{position:absolute;top:calc(100% + 6px);z-index:20;width:min(600px,calc(100vw - 32px));background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 32px #08202824;color:var(--ink);font-size:13px}
+.popover .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);position:relative}
+.popover .tabs{display:flex;flex:1;max-width:360px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.popover .tabs button{flex:1;border:0;border-radius:0}
+.popover [role="tab"][aria-selected="true"]{background:#00688016;color:var(--teal);font-weight:600}
+.popover .more-options{width:36px;padding:0}
+.popover .presets{position:absolute;right:12px;top:calc(100% - 4px);z-index:2;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0820281f;padding:4px;min-width:170px}
+.popover .presets button{width:100%;justify-content:flex-start;border:0}.popover .presets button:hover{background:#00688014}
+.popover .body{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;padding:12px}
+.popover .calendar-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
+.popover .calendar-head select{border-color:transparent;font-weight:600}.popover .calendar-head button{width:36px;padding:0;font-size:18px}
+.popover .days{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;text-align:center}
+.popover .days b{font-size:11px;color:var(--mute);font-weight:600;padding:2px 0}
+.popover .days button{border:0;border-radius:0;min-height:32px;padding:0;font-variant-numeric:tabular-nums}
+.popover .days button:hover{background:#0068801f;transform:none;box-shadow:none}
+.popover .days button.inside{background:#00688016}
+.popover .days button.edge{background:var(--teal);color:#fff;font-weight:600;border-radius:6px}
+.popover .days button.today:not(.edge){text-decoration:underline;font-weight:600}
+.popover .dates{display:flex;flex-direction:column;gap:10px;border-left:1px solid var(--line);padding-left:16px}
+.popover .dates input{width:100%;font-variant-numeric:tabular-nums}
+.popover .month-tab{padding:12px}
+.popover .months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.popover .months button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.popover .summary-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}
+.popover .picked{background:#00688010;border-radius:6px;padding:6px 12px}.popover .picked b{display:block}
+.popover .actions{display:flex;gap:8px;margin-left:auto}
+@media(max-width:560px){.popover .body{grid-template-columns:1fr}.popover .dates{border-left:0;padding:0;display:grid;grid-template-columns:1fr 1fr}}
+.popover button[aria-pressed=true],.popover .days button:hover{box-shadow:none;transform:none}

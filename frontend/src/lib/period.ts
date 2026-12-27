@@ -32,3 +32,45 @@ export function toQuery({ from, to }: Period): Record<string, string> {
   };
   return { ...(from && { uploaded_from: start(from) }), ...(to && { uploaded_before: start(to, 1) }) };
 }
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** "2026-12-01" menjadi "01/12/2026". */
+export const toInput = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
+
+/** Membaca "DD/MM/YYYY"; null bila belum lengkap atau tanggalnya tidak ada (mis. 31/02). */
+export function parseInput(text: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!match) return null;
+  const [, d, m, y] = match.map(Number);
+  const date = new Date(y, m - 1, d);
+  return y >= 2000 && y <= 2099 && date.getMonth() === m - 1 && date.getDate() === d ? isoDay(date) : null;
+}
+
+/** Menyisipkan "/" sambil pengguna mengetik angka. */
+export const maskInput = (text: string) =>
+  [text.replace(/\D/g, "").slice(0, 2), text.replace(/\D/g, "").slice(2, 4), text.replace(/\D/g, "").slice(4, 8)].filter(Boolean).join("/");
+
+export function describe({ from, to }: { from: string; to: string }): string {
+  const short = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return `${pad(d)} ${["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][m - 1]} ${y}`;
+  };
+  if (from && to) return `${short(from)} – ${short(to)}`;
+  return from ? `Sejak ${short(from)}` : to ? `Sampai ${short(to)}` : "Semua waktu";
+}
+
+/** Sel kalender satu bulan, Senin di kolom pertama; null untuk sel kosong di awal. */
+export function calendarCells(year: number, month: number): (string | null)[] {
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => isoDay(new Date(year, month, i + 1)))];
+}
+
+export const monthRange = (year: number, month: number) =>
+  ({ from: isoDay(new Date(year, month, 1)), to: isoDay(new Date(year, month + 1, 0)) });
+
+/** Klik pertama menentukan awal, klik kedua akhir. Klik sebelum awal, atau setelah rentang lengkap, mulai lagi. */
+export function pickDay({ from, to }: { from: string; to: string }, day: string) {
+  return !from || to || day < from ? { from: day, to: "" } : { from, to: day };
+}
