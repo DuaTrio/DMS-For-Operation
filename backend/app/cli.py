@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from .config import Settings
-from .db import make_engine
+from .db import add_missing_columns, make_engine
 from .models import Base, User
 from .security import hash_password, password_problem
 from .storage import LocalAdapter
@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     engine = make_engine(settings.database_url)
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
     Session = sessionmaker(bind=engine)
 
     if args.cmd == "worker":

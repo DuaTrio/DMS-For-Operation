@@ -15,7 +15,7 @@ Aplikasi pusat pengelolaan dokumen perusahaan: klasifikasi otomatis, penamaan ot
 Lihat `docs/01-arsitektur.md`. Pisahkan frontend, backend, database, dan storage. Modul backend: `auth`, `documents`, `classification`, `uploads`, `storage`, `jobs`, `audit`, `dashboard`, `settings`.
 
 ## Konvensi folder
-- Struktur storage: `{KATEGORI}/{TAHUN}/{PERUSAHAAN}`; nama file `DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}.{ext}` (`docs/03`).
+- Struktur storage: `{KATEGORI}` saja; nama file `DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}[_{KETERANGAN}].{ext}`. Diubah atas permintaan pengguna; `docs/03` masih memuat susunan lama.
 - Kategori, kata kunci, dan template **tidak boleh di-hardcode**; baca dari database/settings.
 - Jangan pernah menimpa file. Nama bentrok memakai akhiran `_02`.
 

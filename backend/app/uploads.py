@@ -165,7 +165,8 @@ def free_path(db: Session, storage: StorageAdapter, settings: Settings, item: Up
     folder = naming.build_folder(settings.folder_template, **values)
 
     def candidate(suffix: int) -> str:
-        return naming.build_filename(settings.filename_template, ext=item.extension, suffix=suffix, **values)
+        return naming.build_filename(settings.filename_template, ext=item.extension, label=item.label or "",
+                                     suffix=suffix, **values)
 
     # Nama terpakai diambil sekali, bukan satu query per akhiran (_02, _03, ...).
     # Awalan 150 karakter tetap sama walau nama perusahaan dipotong untuk memberi tempat akhiran.

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
 from .config import Settings
-from .db import make_engine
+from .db import add_missing_columns, make_engine
 from .models import Base
 from .routers import auth, categories, master, uploads, users
 from .storage import LocalAdapter
@@ -36,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
 
     app = FastAPI(title="DMS API", version="0.2.0", lifespan=lifespan)
     app.state.settings = settings

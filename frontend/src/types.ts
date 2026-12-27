@@ -10,7 +10,7 @@ export interface Item {
   id: string; original_filename: string; relative_path: string; size_bytes: number;
   category_id: number | null; category: string | null; month: number | null; year: number | null;
   nokol: string | null; company: string | null; proposed_filename: string | null; target_folder: string | null;
-  status: ItemStatus; message: string | null; document_id: string | null;
+  label: string | null; status: ItemStatus; message: string | null; document_id: string | null;
 }
 export interface Batch {
   id: string; source: string; status: "open" | "cancelled"; total: number;

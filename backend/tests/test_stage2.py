@@ -126,12 +126,12 @@ def test_upload_preview_confirm_and_store(app, admin, master):
     item = send(admin, batch, "burekol jan 2026 123456789.csv")
     assert item["status"] == "ready"
     assert item["proposed_filename"] == NAME + ".csv"
-    assert item["target_folder"] == "BUREKOL/2026/PT_MAJU_JAYA"
+    assert item["target_folder"] == "BUREKOL"
     assert stored_files(app)[0].startswith("_STAGING/")  # belum ke folder final
 
     assert admin.post(f"/api/uploads/{batch}/confirm").json()["queued"] == 1
     assert work(app) == 1
-    assert stored_files(app) == [f"BUREKOL/2026/PT_MAJU_JAYA/{NAME}.csv"]
+    assert stored_files(app) == [f"BUREKOL/{NAME}.csv"]
     summary = admin.get(f"/api/uploads/{batch}").json()
     assert summary["counts"] == {"success": 1} and summary["stored_bytes"] > 0
     with app.state.SessionLocal() as db:
@@ -230,14 +230,14 @@ def test_crash_after_move_is_recovered(app, admin, master, monkeypatch):
     monkeypatch.setattr(app.state.storage, "move", move_then_die)
     work(app)
     assert admin.get(f"/api/uploads/{batch}").json()["counts"] == {"success": 1}
-    assert count(app, Document) == 1 and stored_files(app) == [f"BUREKOL/2026/PT_MAJU_JAYA/{NAME}.csv"]
+    assert count(app, Document) == 1 and stored_files(app) == [f"BUREKOL/{NAME}.csv"]
 
 
 def test_foreign_file_at_target_is_not_overwritten(app, admin, master):
     batch = new_batch(admin)
     send(admin, batch, "BUREKOL_JAN_2026_123456789.csv", b"baru\n")
     admin.post(f"/api/uploads/{batch}/confirm")
-    foreign = app.state.storage.root / f"BUREKOL/2026/PT_MAJU_JAYA/{NAME}.csv"
+    foreign = app.state.storage.root / f"BUREKOL/{NAME}.csv"
     foreign.parent.mkdir(parents=True)
     foreign.write_bytes(b"lama\n")
     work(app)
@@ -304,7 +304,7 @@ def test_cancel_removes_staging_only(app, admin, master):
     work(app)
     send(admin, batch, "belum jelas.csv", b"b\n")
     assert admin.post(f"/api/uploads/{batch}/cancel").status_code == 200
-    assert stored_files(app) == [f"BUREKOL/2026/PT_MAJU_JAYA/{NAME}.csv"]
+    assert stored_files(app) == [f"BUREKOL/{NAME}.csv"]
 
 
 def test_report_csv_escapes_formulas(app, admin, master):
@@ -314,3 +314,37 @@ def test_report_csv_escapes_formulas(app, admin, master):
     rows = list(csv.reader(io.StringIO(r.text.lstrip("\ufeff"))))
     assert ["total", "1"] in rows
     assert rows[-1][0] == "'=HYPERLINK(1).csv"
+
+
+def test_label_is_added_to_system_name():
+    values = dict(category="BUREKOL", month=1, year=2026, nokol="1", company="PT ABC", ext="pdf")
+    template = "DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}"
+    base = "DATA_BUREKOL_JANUARI_2026_1_PT_ABC"
+    assert naming.build_filename(template, label="gelombang 2", **values) == f"{base}_GELOMBANG_2.pdf"
+    assert naming.build_filename(template, label="", **values) == f"{base}.pdf"
+    assert naming.build_filename(template, label="../x", suffix=2, **values) == f"{base}_X_02.pdf"
+
+
+def test_label_and_exclude_before_confirm(app, admin, master):
+    batch = admin.post("/api/uploads", json={"source": "files"}).json()["id"]
+    name = "BUREKOL_Januari_2026_123456789.csv"
+    first, copy = (admin.post(f"/api/uploads/{batch}/files", files={"file": (n, b"a,b\n")}).json()
+                   for n in (name, "salinan " + name))
+    assert copy["status"] == "duplicate"
+
+    def patch(item, **body):
+        return admin.patch(f"/api/uploads/{batch}/items", json={"item_ids": [item["id"]], **body}).json()
+
+    def statuses():
+        return [i["status"] for i in admin.get(f"/api/uploads/{batch}/items").json()["items"]]
+
+    patch(first, excluded=True)
+    assert statuses() == ["skipped", "ready"]  # salinan bukan duplikat lagi
+    patch(first, excluded=False)
+    assert statuses() == ["ready", "duplicate"]
+    item = patch(first, label="gelombang 2")["items"][0]
+    assert item["proposed_filename"] == f"{NAME}_GELOMBANG_2.csv"
+    assert patch(first, label="")["items"][0]["proposed_filename"] == f"{NAME}.csv"
+    patch(first, excluded=True)
+    patch(copy, excluded=True)
+    assert admin.post(f"/api/uploads/{batch}/confirm").json()["queued"] == 0

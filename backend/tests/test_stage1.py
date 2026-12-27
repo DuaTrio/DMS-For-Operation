@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.models import AuditLog, AuthSession, CollectiveNumber, User
-from app.security import hash_password
+from app.security import hash_password, password_problem
 from tests.helpers import PASSWORD, category_id, login_client, user_id
 
 
@@ -114,11 +114,11 @@ def test_password_policy_enforced_on_user_creation(admin):
 
 
 def test_password_not_stored_in_plaintext(app, admin):
-    admin.post("/api/users", json={"username": "baru", "full_name": "Baru", "password": "kata-sandi-panjang-1", "role": "viewer"})
+    admin.post("/api/users", json={"username": "baru", "full_name": "Baru", "password": "Kata-sandi-panjang-1", "role": "viewer"})
     with app.state.SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == "baru"))
         assert u.password_hash.startswith("$argon2id$")
-        assert "kata-sandi-panjang-1" not in u.password_hash
+        assert "Kata-sandi-panjang-1" not in u.password_hash
 
 
 # ---------- master NOKOL ----------
@@ -137,8 +137,19 @@ def test_nokol_keeps_leading_zero(app, admin):
 def test_nokol_rejects_non_digits_and_bad_length(admin):
     cid = _company(admin)
     assert admin.post("/api/master/nokol", json={"nokol": "12-3456", "company_id": cid}).status_code == 422
-    assert admin.post("/api/master/nokol", json={"nokol": "12345", "company_id": cid}).status_code == 422
+    assert admin.post("/api/master/nokol", json={"nokol": "", "company_id": cid}).status_code == 422
     assert admin.post("/api/master/nokol", json={"nokol": "1" * 16, "company_id": cid}).status_code == 422
+
+
+def test_nokol_accepts_single_digit(admin):
+    cid = admin.post("/api/master/companies", json={"name": "PT SATU"}).json()["id"]
+    assert admin.post("/api/master/nokol", json={"nokol": "7", "company_id": cid}).status_code == 201
+
+
+def test_password_rules():
+    assert password_problem("Abcde1!x") is None
+    for bad in ("Ab1!xyz", "abcde1!x", "ABCDE1!X", "Abcdefg!", "Abcdefg1", "Abcdef 1"):
+        assert password_problem(bad), bad
 
 
 def test_nokol_duplicate_rejected(admin):
@@ -222,10 +233,10 @@ def test_sensitive_actions_are_audited(app, admin):
 
 
 def test_audit_log_does_not_contain_passwords(app, admin):
-    admin.post("/api/users", json={"username": "rahasia", "full_name": "R", "password": "kata-sandi-rahasia-9", "role": "viewer"})
+    admin.post("/api/users", json={"username": "rahasia", "full_name": "R", "password": "Kata-sandi-rahasia-9", "role": "viewer"})
     with app.state.SessionLocal() as db:
         blob = " ".join(str(row.detail) for row in db.scalars(select(AuditLog)))
-    assert "kata-sandi-rahasia-9" not in blob
+    assert "Kata-sandi-rahasia-9" not in blob
 
 
 def test_user_list_includes_category_access(app, admin):

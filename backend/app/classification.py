@@ -18,6 +18,9 @@ _ALIASES = (
     ("OKTOBER", "OKT", "OCT", "OCTOBER"), ("NOVEMBER", "NOV"), ("DESEMBER", "DES", "DEC", "DECEMBER"),
 )
 _MONTH_WORDS = {alias: i for i, group in enumerate(_ALIASES, start=1) for alias in group}
+# Angka yang lebih pendek dari ini tidak dilaporkan sebagai "NOKOL belum terdaftar": biasanya tanggal atau nomor urut.
+# NOKOL pendek yang sudah terdaftar tetap dikenali.
+_UNKNOWN_HINT_MIN = 6
 _YEAR_MONTH = re.compile(r"(?<!\d)(20\d\d)[-_ .]?(0[1-9]|1[0-2])(?!\d)")
 _MONTH_YEAR = re.compile(r"(?<!\d)(0[1-9]|1[0-2])[-_ .](20\d\d)(?!\d)")
 
@@ -45,7 +48,7 @@ def classify(
     relative_path: str,
     categories: Iterable[tuple[int, list[str]]],
     nokol_companies: dict[str, str],
-    nokol_min_len: int = 6,
+    nokol_min_len: int = 1,
     nokol_max_len: int = 15,
 ) -> Classification:
     categories = list(categories)
@@ -85,7 +88,7 @@ def classify(
                 nokols.add(token)
             elif re.fullmatch(r"20\d\d", token):
                 years.add(int(token))
-            elif token.isdigit() and nokol_min_len <= len(token) <= nokol_max_len and token not in date_like:
+            elif token.isdigit() and max(nokol_min_len, _UNKNOWN_HINT_MIN) <= len(token) <= nokol_max_len and token not in date_like:
                 unknown.add(token)
 
         mentioned |= {name for name, needle in companies.items() if _contains(tokens, needle)}

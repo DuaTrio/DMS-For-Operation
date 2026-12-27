@@ -16,14 +16,14 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
 
     # Aturan master data. Panjang NOKOL masih menunggu konfirmasi (lihat docs/04-klasifikasi.md).
-    nokol_min_len: int = 6
+    nokol_min_len: int = 1
     nokol_max_len: int = 15
 
     max_import_bytes: int = 5 * 1024 * 1024
 
     # Storage (LocalAdapter). SFTP/FTPS menyusul di tahap 4.
     storage_root: str = "./storage_dev"
-    folder_template: str = "{KATEGORI}/{TAHUN}/{PERUSAHAAN}"
+    folder_template: str = "{KATEGORI}"
     filename_template: str = "DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}"
 
     # Upload

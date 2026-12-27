@@ -4,7 +4,7 @@ import secrets
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = 8
 
 _hasher = PasswordHasher()  # Argon2id dengan parameter default argon2-cffi
 # Hash dummy untuk menyamakan waktu respons saat username tidak ada.
@@ -39,4 +39,16 @@ def password_problem(password: str) -> str | None:
         return f"Password minimal {MIN_PASSWORD_LENGTH} karakter"
     if len(password) > 256:
         return "Password terlalu panjang"
+    missing = [
+        label
+        for label, found in (
+            ("huruf kapital", any(c.isupper() for c in password)),
+            ("huruf kecil", any(c.islower() for c in password)),
+            ("angka", any(c.isdigit() for c in password)),
+            ("simbol", any(not c.isalnum() and not c.isspace() for c in password)),
+        )
+        if not found
+    ]
+    if missing:
+        return "Password harus memuat " + ", ".join(missing)
     return None

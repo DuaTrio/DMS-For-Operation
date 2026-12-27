@@ -30,10 +30,11 @@ def build_folder(template: str, *, category: str, month: int, year: int, nokol: 
 
 def build_filename(
     template: str, *, category: str, month: int, year: int, nokol: str, company: str,
-    ext: str, suffix: int = 1, max_len: int = 180,
+    ext: str, label: str = "", suffix: int = 1, max_len: int = 180,
 ) -> str:
     company_part = clean(company) or "TANPA_NAMA"
-    tail = (f"_{suffix:02d}" if suffix > 1 else "") + f".{ext.lower()}"
+    extra = clean(label)[:60].strip("_")
+    tail = (f"_{extra}" if extra else "") + (f"_{suffix:02d}" if suffix > 1 else "") + f".{ext.lower()}"
 
     def render(name: str) -> str:
         return clean(template.format_map({

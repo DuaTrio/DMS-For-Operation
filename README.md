@@ -25,7 +25,7 @@ Aplikasi ini belum siap dipakai di produksi.
 4. Preview menampilkan nama baru dan folder tujuan. Setelah dikonfirmasi, file dipindahkan.
 
 ```
-{KATEGORI}/{TAHUN}/{PERUSAHAAN}/DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}.{ext}
+{KATEGORI}/DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}[_{KETERANGAN}].{ext}
 ```
 
 File yang sudah ada tidak pernah ditimpa: nama yang bentrok mendapat akhiran `_02`. Isi yang sama ditandai sebagai duplikat.
@@ -64,7 +64,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Buat akun administrator pertama. Password diminta lewat prompt, minimal 12 karakter:
+Buat akun administrator pertama. Password diminta lewat prompt, minimal 8 karakter dengan huruf kapital, huruf kecil, angka, dan simbol:
 
 ```powershell
 .\.venv\Scripts\python -m app.cli create-admin --username admin

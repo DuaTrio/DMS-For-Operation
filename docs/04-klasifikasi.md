@@ -32,7 +32,7 @@ Jika dua sumber otomatis bertentangan, item **tidak** ditebak; statusnya Pending
 | Kategori | Kata kunci per kategori (diatur administrator), misalnya `SETORAN`, `IURAN`. |
 | Bulan | Nama/singkatan Indonesia dan Inggris, atau pola `MM-YYYY`, `YYYY-MM`, `YYYYMM`. |
 | Tahun | Angka 2000–2099. |
-| NOKOL | Deretan 6–15 digit yang bukan tanggal. Panjang pasti perlu dikonfirmasi. |
+| NOKOL | 1–15 digit sesuai Master NOKOL. Angka di bawah 6 digit yang tidak terdaftar diabaikan. |
 | Perusahaan | Diambil dari master NOKOL; jika NOKOL tidak ada, dicocokkan dari nama perusahaan yang sudah terdaftar. |
 
 **Master data NOKOL → perusahaan sangat menentukan.** Sebaiknya diimpor dari Excel di awal. NOKOL yang belum terdaftar membuat item berstatus Pending sampai administrator atau operator mendaftarkannya, sehingga salah ketik tidak menciptakan folder perusahaan baru.

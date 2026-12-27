@@ -1,4 +1,4 @@
-import { DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { DragEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText } from "../api";
 import { clientRef, formatSize, fromDrop, fromFileList, MONTHS, PickedFile, pool } from "../lib/files";
 import Messages from "../lib/Messages";
@@ -9,11 +9,20 @@ import type { Batch, Category, Item, ItemStatus, Nokol, Paged, User } from "../t
 const STATUS: Record<ItemStatus, [string, string]> = {
   ready: ["ok", "Siap"], pending_classification: ["wait", "Perlu klasifikasi"], duplicate: ["wait", "Duplikat"],
   invalid: ["bad", "Tidak valid"], queued: ["idle", "Antre"], processing: ["idle", "Diproses"],
-  success: ["ok", "Tersimpan"], failed: ["bad", "Gagal"], skipped: ["idle", "Dilewati"],
+  success: ["ok", "Tersimpan"], failed: ["bad", "Gagal"], skipped: ["idle", "Tidak disertakan"],
 };
 const EDITABLE: ItemStatus[] = ["pending_classification", "ready", "duplicate", "failed"];
 const SIZE = 50;
-const NO_CHANGE = { category_id: "", month: "", year: "", nokol: "" };
+const NO_CHANGE = { category_id: "", month: "", year: "", nokol: "", label: "" };
+const canSelect = (s: ItemStatus) => EDITABLE.includes(s) || s === "skipped";
+const toBody = (f: typeof NO_CHANGE) => {
+  const body: Record<string, number | string> = {};
+  if (f.category_id) body.category_id = Number(f.category_id);
+  if (f.month) body.month = Number(f.month);
+  if (f.year) body.year = Number(f.year);
+  if (f.nokol) body.nokol = f.nokol.trim();
+  return body;
+};
 const isZip = (p: PickedFile) => p.file.name.toLowerCase().endsWith(".zip");
 
 export default function Upload({ user }: { user: User }) {
@@ -25,6 +34,8 @@ export default function Upload({ user }: { user: User }) {
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState(NO_CHANGE);
+  const [active, setActive] = useState<string | null>(null);
+  const [draft, setDraft] = useState(NO_CHANGE);
   const [categories, setCategories] = useState<Category[]>([]);
   const [suggestions, setSuggestions] = useState<Nokol[]>([]);
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
@@ -45,6 +56,7 @@ export default function Upload({ user }: { user: User }) {
     setBatch(null);
     setRows(null);
     setSelected(new Set());
+    setActive(null);
     setUnsent([]);
     setPage(1);
     setFilter("");
@@ -143,39 +155,71 @@ export default function Upload({ user }: { user: User }) {
     return message(result);
   });
 
-  const patch = (body: object) => run(async () => {
+  const patch = (ids: string[], body: object, after: () => void) => run(async () => {
     const r = await api<{ updated: number; skipped: number }>(`/uploads/${batchId}/items`, {
-      method: "PATCH", json: { item_ids: [...selected], ...body },
+      method: "PATCH", json: { item_ids: ids, ...body },
     });
-    setSelected(new Set());
-    setEdit(NO_CHANGE);
+    after();
     await refresh(batchId!);
-    return `${r.updated} item diperbarui${r.skipped ? `, ${r.skipped} tidak bisa diubah` : ""}.`;
+    return `${r.updated} file diperbarui${r.skipped ? `, ${r.skipped} tidak bisa diubah` : ""}.`;
   });
 
-  function apply() {
-    const body: Record<string, number | string> = {};
-    if (edit.category_id) body.category_id = Number(edit.category_id);
-    if (edit.month) body.month = Number(edit.month);
-    if (edit.year) body.year = Number(edit.year);
-    if (edit.nokol) body.nokol = edit.nokol.trim();
-    patch(body);
+  const patchSelected = (body: object) => patch([...selected], body, () => { setSelected(new Set()); setEdit(NO_CHANGE); });
+
+  function openItem(item: Item) {
+    if (active === item.id) return setActive(null);
+    setActive(item.id);
+    setDraft({
+      category_id: String(item.category_id ?? ""), month: String(item.month ?? ""), year: String(item.year ?? ""),
+      nokol: item.nokol ?? "", label: item.label ?? "",
+    });
   }
 
   const selectAll = () => run(async () => {
     const ids: string[] = [];
     for (let p = 1; ; p++) {
       const r = await api<Paged<Item>>(`/uploads/${batchId}/items?page=${p}&size=200&status=${filter}`);
-      ids.push(...r.items.filter((i) => EDITABLE.includes(i.status)).map((i) => i.id));
+      ids.push(...r.items.filter((i) => canSelect(i.status)).map((i) => i.id));
       if (p * 200 >= r.total) break;
     }
     setSelected(new Set(ids.slice(0, 5000)));
   });
 
   function searchNokol(value: string) {
-    setEdit((e) => ({ ...e, nokol: value }));
     api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(value)}&size=20`).then((r) => setSuggestions(r.items)).catch(() => undefined);
   }
+
+  // Isian yang sama untuk satu file (kartu) dan banyak file (bilah bawah).
+  const fields = (value: typeof NO_CHANGE, change: (v: typeof NO_CHANGE) => void, blank: string) => (
+    <>
+      <label className="field">Jenis file
+        <select value={value.category_id} onChange={(e) => change({ ...value, category_id: e.target.value })}>
+          <option value="">{blank}</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+        </select>
+      </label>
+      <label className="field">Bulan
+        <select value={value.month} onChange={(e) => change({ ...value, month: e.target.value })}>
+          <option value="">{blank}</option>
+          {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+        </select>
+      </label>
+      <label className="field">Tahun
+        <select value={value.year} onChange={(e) => change({ ...value, year: e.target.value })}>
+          <option value="">{blank}</option>
+          {Array.from({ length: 8 }, (_, i) => year + 2 - i).map((y) => <option key={y}>{y}</option>)}
+        </select>
+      </label>
+      <label className="field">NOKOL
+        <input placeholder={blank} list="nokol-options" value={value.nokol}
+          onChange={(e) => { change({ ...value, nokol: e.target.value }); searchNokol(e.target.value); }} />
+      </label>
+      <label className="field grow">Keterangan (boleh kosong)
+        <input maxLength={60} placeholder={blank === "Tetap" ? "Tetap" : "mis. gelombang 2"} value={value.label}
+          onChange={(e) => change({ ...value, label: e.target.value })} />
+      </label>
+    </>
+  );
 
   const toggle = (id: string) => setSelected((old) => {
     const next = new Set(old);
@@ -254,60 +298,87 @@ export default function Upload({ user }: { user: User }) {
             </div>
           )}
 
-          {open && selected.size > 0 && (
-            <div className="row" aria-label="Edit massal">
-              <b>{selected.size} dipilih:</b>
-              <select aria-label="Jenis dokumen" value={edit.category_id} onChange={(e) => setEdit({ ...edit, category_id: e.target.value })}>
-                <option value="">Jenis (tetap)</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
-              </select>
-              <select aria-label="Bulan" value={edit.month} onChange={(e) => setEdit({ ...edit, month: e.target.value })}>
-                <option value="">Bulan (tetap)</option>
-                {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-              </select>
-              <select aria-label="Tahun" value={edit.year} onChange={(e) => setEdit({ ...edit, year: e.target.value })}>
-                <option value="">Tahun (tetap)</option>
-                {Array.from({ length: 8 }, (_, i) => year + 2 - i).map((y) => <option key={y}>{y}</option>)}
-              </select>
-              <input aria-label="NOKOL" placeholder="NOKOL (tetap)" list="nokol-options" value={edit.nokol}
-                onChange={(e) => searchNokol(e.target.value)} />
-              <datalist id="nokol-options">
-                {suggestions.map((n) => <option key={n.nokol} value={n.nokol}>{n.company_name}</option>)}
-              </datalist>
-              <button className="primary" disabled={busy || !Object.values(edit).some(Boolean)} onClick={apply}>Terapkan</button>
-              {!!counts.duplicate && <button disabled={busy} onClick={() => patch({ keep_duplicate: true })}>Tetap simpan duplikat</button>}
-              <button onClick={() => setSelected(new Set())}>Kosongkan pilihan</button>
-            </div>
-          )}
-
-          <div className="row">
-            {open && <button disabled={busy} onClick={selectAll}>Pilih semua{filter ? " pada filter ini" : ""}</button>}
-          </div>
+          <datalist id="nokol-options">
+            {suggestions.map((n) => <option key={n.nokol} value={n.nokol}>{n.company_name}</option>)}
+          </datalist>
+          {open && <p className="mute">Klik sebuah file untuk mengisi jenis dan namanya. Centang beberapa file untuk mengisi sekaligus.</p>}
 
           <div className="wrap">
-            <table>
-              <thead><tr><th><span className="mute">Pilih</span></th><th>Status</th><th>Nama asli</th><th>Jenis</th><th>Periode</th><th>NOKOL · Perusahaan</th><th>Nama usulan dan folder tujuan</th></tr></thead>
+            <table className="files">
+              <thead><tr>
+                <th><input type="checkbox" aria-label="Pilih semua file" disabled={!open || busy}
+                  checked={selected.size > 0} onChange={() => (selected.size ? setSelected(new Set()) : selectAll())} /></th>
+                <th>Nama asli</th><th>Nama file sistem</th>
+              </tr></thead>
               <tbody>
-                {rows.items.map((i) => (
-                  <tr key={i.id}>
-                    <td><input type="checkbox" aria-label={`Pilih ${i.original_filename}`} checked={selected.has(i.id)}
-                      disabled={!open || !EDITABLE.includes(i.status)} onChange={() => toggle(i.id)} /></td>
-                    <td><span key={i.status} className={`badge pop ${STATUS[i.status][0]}`}>{STATUS[i.status][1]}</span></td>
-                    <td className="name">{i.original_filename}<div className="mute">{formatSize(i.size_bytes)}</div></td>
-                    <td>{i.category ?? "—"}</td>
-                    <td>{i.month ? MONTHS[i.month - 1] : "—"} {i.year ?? ""}</td>
-                    <td>{i.nokol ?? "—"}<div className="mute">{i.company}</div></td>
-                    <td className="name">
-                      {i.proposed_filename ?? "—"}
-                      <div className="mute">{i.target_folder}</div>
-                      {i.message && <div className="mute"><b>{i.message}</b></div>}
-                    </td>
-                  </tr>
-                ))}
-                {!rows.items.length && <tr><td colSpan={7}>Tidak ada file pada tampilan ini.</td></tr>}
+                {rows.items.map((i) => {
+                  const editable = open && canSelect(i.status);
+                  const shown = editable && active === i.id;
+                  return (
+                    <Fragment key={i.id}>
+                      <tr className={`${editable ? "pick" : ""}${shown ? " active" : ""}${i.status === "skipped" ? " off" : ""}`}
+                        onClick={() => editable && openItem(i)}>
+                        <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Pilih ${i.original_filename}`}
+                          checked={selected.has(i.id)} disabled={!editable} onChange={() => toggle(i.id)} /></td>
+                        <td className="name">
+                          {editable
+                            ? <button className="linklike" aria-expanded={shown} onClick={(e) => { e.stopPropagation(); openItem(i); }}>{i.original_filename}</button>
+                            : i.original_filename}
+                          <div className="mute">{formatSize(i.size_bytes)}</div>
+                        </td>
+                        <td className="name">
+                          {i.proposed_filename ?? "—"}
+                          <div className="mute">{i.target_folder}</div>
+                          {i.status !== "ready" && <span className={`badge ${STATUS[i.status][0]}`}>{STATUS[i.status][1]}</span>}
+                          {i.message && i.status !== "skipped" && <div className="mute">{i.message}</div>}
+                        </td>
+                      </tr>
+                      {shown && (
+                        <tr className="editor"><td colSpan={3}>
+                          <form className="row" onSubmit={(e) => {
+                            e.preventDefault();
+                            patch([i.id], { ...toBody(draft), label: draft.label }, () => setActive(null));
+                          }}>
+                            {fields(draft, setDraft, "Pilih")}
+                            <div className="row actions">
+                              <button className="primary" disabled={busy || i.status === "skipped"}>Simpan</button>
+                              <button type="button" disabled={busy}
+                                onClick={() => patch([i.id], { excluded: i.status !== "skipped" }, () => setActive(null))}>
+                                {i.status === "skipped" ? "Sertakan lagi" : "Jangan sertakan"}
+                              </button>
+                              {i.status === "duplicate" && <button type="button" disabled={busy}
+                                onClick={() => patch([i.id], { keep_duplicate: true }, () => setActive(null))}>Tetap simpan duplikat</button>}
+                              <button type="button" onClick={() => setActive(null)}>Tutup</button>
+                            </div>
+                            {error && <div className="alert error">{error}</div>}
+                          </form>
+                        </td></tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+                {!rows.items.length && <tr><td colSpan={3}>Tidak ada file pada tampilan ini.</td></tr>}
               </tbody>
             </table>
           </div>
+
+          {open && selected.size > 0 && (
+            <div className="bulkbar" role="region" aria-label="Isi beberapa file sekaligus">
+              <b>{selected.size} file dipilih</b>
+              <div className="row">
+                {fields(edit, setEdit, "Tetap")}
+                <div className="row actions">
+                  <button className="primary" disabled={busy || !Object.values(edit).some(Boolean)}
+                    onClick={() => patchSelected({ ...toBody(edit), ...(edit.label ? { label: edit.label } : {}) })}>Terapkan</button>
+                  <button disabled={busy} onClick={() => patchSelected({ excluded: true })}>Jangan sertakan</button>
+                  <button disabled={busy} onClick={() => patchSelected({ excluded: false })}>Sertakan lagi</button>
+                  {!!counts.duplicate && <button disabled={busy} onClick={() => patchSelected({ keep_duplicate: true })}>Tetap simpan duplikat</button>}
+                  <button onClick={() => setSelected(new Set())}>Batal pilih</button>
+                </div>
+              </div>
+              {error && <div className="alert error">{error}</div>}
+            </div>
+          )}
           <Pager page={page} size={SIZE} total={rows.total} onPage={setPage} />
 
           <div className="row" style={{ marginTop: 12 }}>

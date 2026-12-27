@@ -109,7 +109,7 @@ cd C:\DMS\DMS-For-Operation\backend
 .\.venv\Scripts\python -m app.cli create-admin --username admin
 ```
 
-Password diminta dua kali, minimal 12 karakter. Ketikannya tidak terlihat di layar, itu normal. Pakai password yang **tidak dipakai di akun lain**.
+Password diminta dua kali, minimal 8 karakter dengan huruf kapital, huruf kecil, angka, dan simbol. Ketikannya tidak terlihat di layar, itu normal. Pakai password yang **tidak dipakai di akun lain**.
 
 ## Langkah 6. Isi data contoh (opsional, tanyakan dulu)
 

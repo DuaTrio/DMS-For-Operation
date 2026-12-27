@@ -179,6 +179,7 @@ class UploadItem(Base):
     status: Mapped[str] = mapped_column(String(24))
     message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     keep_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
+    label: Mapped[str | None] = mapped_column(String(60), nullable=True)  # keterangan opsional untuk nama file
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     run_after: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

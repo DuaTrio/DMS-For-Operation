@@ -1,4 +1,4 @@
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.pool import StaticPool
 
 
@@ -22,3 +22,10 @@ def make_engine(url: str) -> Engine:
         cursor.close()
 
     return engine
+
+
+def add_missing_columns(engine: Engine) -> None:
+    """create_all tidak menambah kolom pada tabel lama; kolom baru ditambahkan di sini."""
+    if "label" not in {c["name"] for c in inspect(engine).get_columns("upload_items")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE upload_items ADD COLUMN label VARCHAR(60)"))

@@ -32,6 +32,8 @@ class ItemsPatch(BaseModel):
     year: int | None = Field(default=None, ge=2000, le=2099)
     nokol: str | None = None
     keep_duplicate: bool | None = None
+    label: str | None = Field(default=None, max_length=60)  # "" mengosongkan
+    excluded: bool | None = None
 
 
 def _batch(db: Session, batch_id: str, user: User, must_be_open: bool = False) -> UploadBatch:
@@ -58,7 +60,7 @@ def _items_out(db: Session, items: list[UploadItem]) -> list[dict]:
         "nokol": nokols.get(i.collective_id, (None, None))[0],
         "company": nokols.get(i.collective_id, (None, None))[1],
         "proposed_filename": i.proposed_filename, "target_folder": i.target_folder,
-        "status": i.status, "message": i.message, "document_id": i.document_id,
+        "label": i.label, "status": i.status, "message": i.message, "document_id": i.document_id,
     } for i in items]
 
 
@@ -197,16 +199,30 @@ def edit_items(batch_id: str, body: ItemsPatch, request: Request,
     items = list(db.scalars(select(UploadItem).where(
         UploadItem.batch_id == batch.id, UploadItem.id.in_(body.item_ids)).order_by(UploadItem.seq)))
     # Item yang sudah punya pesanan dokumen tidak diubah; itu hanya boleh di-retry.
-    editable = [i for i in items if i.status in service.EDITABLE and i.document_id is None]
+    editable = [i for i in items if i.document_id is None and (
+        i.status in service.EDITABLE or (i.status == "skipped" and body.excluded is not None))]
     for item in editable:
         for attr, value in (("category_id", body.category_id), ("period_month", body.month),
                             ("period_year", body.year), ("collective_id", collective_id),
                             ("keep_duplicate", body.keep_duplicate)):
             if value is not None:
                 setattr(item, attr, value)
+        if body.label is not None:
+            item.label = body.label.strip() or None
         item.status, item.message, item.path_key, item.attempts = "pending_classification", None, None, 0
+        if body.excluded:
+            item.status, item.message = "skipped", "Tidak disertakan"
+            item.proposed_filename = item.target_folder = None
     db.commit()
-    for number, item in enumerate(editable, start=1):
+    affected = list(editable)
+    if body.excluded is not None:
+        # Salinan lain bisa berubah status: bukan duplikat lagi, atau menjadi duplikat.
+        ids = {i.id for i in editable}
+        affected += [i for i in db.scalars(select(UploadItem).where(
+            UploadItem.batch_id == batch.id, UploadItem.sha256.in_({i.sha256 for i in editable}),
+            UploadItem.status.in_(("duplicate", "ready")), UploadItem.document_id.is_(None))
+            .order_by(UploadItem.seq)) if i.id not in ids]
+    for number, item in enumerate(affected, start=1):
         service.evaluate(db, state.storage, state.settings, item, owner)
         db.flush()
         if number % 100 == 0:  # lepaskan kunci database secara berkala

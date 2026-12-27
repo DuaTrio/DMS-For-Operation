@@ -49,7 +49,7 @@ export default function Users({ me }: { me: User }) {
       <form className="card row" onSubmit={create}>
         <label className="field">Username<input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="off" required /></label>
         <label className="field">Nama lengkap<input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required /></label>
-        <label className="field">Password (min. 12 karakter)<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" minLength={12} required /></label>
+        <label className="field">Password (min. 8 karakter: huruf kapital, huruf kecil, angka, simbol)<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" minLength={8} required /></label>
         <label className="field">Role
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
             <option value="admin">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option>

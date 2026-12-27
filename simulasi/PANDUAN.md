@@ -41,7 +41,7 @@ Untuk skenario 11, unggah file dengan isi baru (lihat "Mengulang dari awal"), su
 Skenario 10 sampai 13 belum termasuk dalam simulasi otomatis di atas.
 
 ## Melihat hasil
-File tersimpan di `D:\Magang\DMS\backend\storage_dev\{KATEGORI}\{TAHUN}\{PERUSAHAAN}`.
+File tersimpan di `D:\Magang\DMS\backend\storage_dev\{KATEGORI}` (atau folder di `DMS_STORAGE_ROOT`).
 
 ## Mengulang dari awal
 Membuat file uji baru dengan isi berbeda (angka putaran bebas):

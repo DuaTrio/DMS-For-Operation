@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.models import Category, User
 
-PASSWORD = "kata-sandi-uji-123"
+PASSWORD = "Kata-sandi-uji-123"
 
 
 def login_client(app, username: str, password: str = PASSWORD) -> TestClient:
