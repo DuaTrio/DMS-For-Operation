@@ -85,8 +85,8 @@ def list_nokol(
     stmt = select(CollectiveNumber, Company).join(Company, Company.id == CollectiveNumber.company_id)
     if term:
         if term.isdigit():
-            # Pencarian NOKOL: awalan digit, dicocokkan di indeks (tanpa scan storage).
-            stmt = stmt.where(CollectiveNumber.nokol.startswith(term))
+            # Pencarian NOKOL: digit boleh berada di mana saja, supaya sugesti muncul saat diketik.
+            stmt = stmt.where(CollectiveNumber.nokol.contains(term))
         else:
             stmt = stmt.where(Company.name.contains(normalize_company(term)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

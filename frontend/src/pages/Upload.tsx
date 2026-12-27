@@ -7,14 +7,14 @@ import { useAction } from "../lib/useAction";
 import type { Batch, Category, Item, ItemStatus, Nokol, Paged, User } from "../types";
 
 const STATUS: Record<ItemStatus, [string, string]> = {
-  ready: ["ok", "Siap"], pending_classification: ["wait", "Perlu klasifikasi"], duplicate: ["wait", "Duplikat"],
+  ready: ["ok", "Siap"], pending_classification: ["bad", "Nama Belum Sesuai"], duplicate: ["wait", "Duplikat"],
   invalid: ["bad", "Tidak valid"], queued: ["idle", "Antre"], processing: ["idle", "Diproses"],
   success: ["ok", "Tersimpan"], failed: ["bad", "Gagal"], skipped: ["idle", "Tidak disertakan"],
 };
 const EDITABLE: ItemStatus[] = ["pending_classification", "ready", "duplicate", "failed"];
 const SIZE = 50;
 const NO_CHANGE = { category_id: "", month: "", year: "", nokol: "", label: "" };
-const canSelect = (s: ItemStatus) => EDITABLE.includes(s) || s === "skipped";
+const canInclude = (s: ItemStatus) => EDITABLE.includes(s) || s === "skipped";
 const toBody = (f: typeof NO_CHANGE) => {
   const body: Record<string, number | string> = {};
   if (f.category_id) body.category_id = Number(f.category_id);
@@ -32,12 +32,11 @@ export default function Upload({ user }: { user: User }) {
   const [rows, setRows] = useState<Paged<Item> | null>(null);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [edit, setEdit] = useState(NO_CHANGE);
   const [active, setActive] = useState<string | null>(null);
   const [draft, setDraft] = useState(NO_CHANGE);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [suggestions, setSuggestions] = useState<Nokol[]>([]);
+  const [suggestions, setSuggestions] = useState<Nokol[] | null>(null); // null = daftar sugesti tertutup
+  const lastQuery = useRef("");
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [unsent, setUnsent] = useState<{ picked: PickedFile; reason: string }[]>([]);
   const [over, setOver] = useState(false);
@@ -55,7 +54,6 @@ export default function Upload({ user }: { user: User }) {
     setBatchId(null);
     setBatch(null);
     setRows(null);
-    setSelected(new Set());
     setActive(null);
     setUnsent([]);
     setPage(1);
@@ -148,14 +146,23 @@ export default function Upload({ user }: { user: User }) {
     });
   }
 
-  const act = (path: string, message: (r: { queued?: number }) => string) => run(async () => {
-    const result = await api<{ queued?: number }>(`/uploads/${batchId}/${path}`, { method: "POST" });
-    setSelected(new Set());
+  // Satu tombol: ulangi yang gagal, lalu simpan yang siap.
+  const upload = () => run(async () => {
+    let queued = 0;
+    for (const path of [batch?.counts.failed ? "retry" : "", batch?.counts.ready ? "confirm" : ""].filter(Boolean)) {
+      queued += (await api<{ queued: number }>(`/uploads/${batchId}/${path}`, { method: "POST" })).queued;
+    }
+    setActive(null);
     await refresh(batchId!);
-    return message(result);
+    return `${queued} file diupload.`;
   });
 
-  const patch = (ids: string[], body: object, after: () => void) => run(async () => {
+  const cancel = () => run(async () => {
+    if (batch?.status === "open") await api(`/uploads/${batchId}/cancel`, { method: "POST" });
+    forget();
+  });
+
+  const patch = (ids: string[], body: object, after: () => void = () => undefined) => run(async () => {
     const r = await api<{ updated: number; skipped: number }>(`/uploads/${batchId}/items`, {
       method: "PATCH", json: { item_ids: ids, ...body },
     });
@@ -164,32 +171,40 @@ export default function Upload({ user }: { user: User }) {
     return `${r.updated} file diperbarui${r.skipped ? `, ${r.skipped} tidak bisa diubah` : ""}.`;
   });
 
-  const patchSelected = (body: object) => patch([...selected], body, () => { setSelected(new Set()); setEdit(NO_CHANGE); });
+  // Semua file di batch (dalam filter aktif), bukan hanya halaman ini.
+  async function idsWhere(test: (s: ItemStatus) => boolean) {
+    const ids: string[] = [];
+    for (let p = 1; ; p++) {
+      const r = await api<Paged<Item>>(`/uploads/${batchId}/items?page=${p}&size=200&status=${filter}`);
+      ids.push(...r.items.filter((i) => test(i.status)).map((i) => i.id));
+      if (p * 200 >= r.total) break;
+    }
+    return ids.slice(0, 5000);
+  }
+
+  const includeAll = (included: boolean) => run(async () => {
+    const ids = await idsWhere(canInclude);
+    if (ids.length) await patch(ids, { excluded: !included });
+  });
 
   function openItem(item: Item) {
     if (active === item.id) return setActive(null);
     setActive(item.id);
+    setSuggestions(null);
     setDraft({
-      category_id: String(item.category_id ?? ""), month: String(item.month ?? ""), year: String(item.year ?? ""),
+      category_id: String(item.category_id ?? ""), month: String(item.month ?? new Date().getMonth() + 1),
+      year: String(item.year ?? new Date().getFullYear()),
       nokol: item.nokol ?? "", label: item.label ?? "",
     });
   }
 
-  const selectAll = () => run(async () => {
-    const ids: string[] = [];
-    for (let p = 1; ; p++) {
-      const r = await api<Paged<Item>>(`/uploads/${batchId}/items?page=${p}&size=200&status=${filter}`);
-      ids.push(...r.items.filter((i) => canSelect(i.status)).map((i) => i.id));
-      if (p * 200 >= r.total) break;
-    }
-    setSelected(new Set(ids.slice(0, 5000)));
-  });
-
   function searchNokol(value: string) {
-    api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(value)}&size=20`).then((r) => setSuggestions(r.items)).catch(() => undefined);
+    lastQuery.current = value;
+    api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(value.trim())}&size=8`)
+      .then((r) => { if (lastQuery.current === value) setSuggestions(r.items); }) // jawaban lama diabaikan
+      .catch(() => undefined);
   }
 
-  // Isian yang sama untuk satu file (kartu) dan banyak file (bilah bawah).
   const fields = (value: typeof NO_CHANGE, change: (v: typeof NO_CHANGE) => void, blank: string) => (
     <>
       <label className="field">Jenis file
@@ -210,22 +225,31 @@ export default function Upload({ user }: { user: User }) {
           {Array.from({ length: 8 }, (_, i) => year + 2 - i).map((y) => <option key={y}>{y}</option>)}
         </select>
       </label>
-      <label className="field">NOKOL
-        <input placeholder={blank} list="nokol-options" value={value.nokol}
-          onChange={(e) => { change({ ...value, nokol: e.target.value }); searchNokol(e.target.value); }} />
-      </label>
+      <div className="suggest" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { lastQuery.current = "-"; setSuggestions(null); } }}>
+        <label className="field">NOKOL
+          <input placeholder="Ketik NOKOL atau perusahaan" autoComplete="off" value={value.nokol}
+            onFocus={() => searchNokol(value.nokol)}
+            onChange={(e) => { change({ ...value, nokol: e.target.value }); searchNokol(e.target.value); }} />
+        </label>
+        {suggestions && (
+          <ul>
+            {suggestions.map((n) => (
+              <li key={n.nokol}>
+                <button type="button" onClick={() => { change({ ...value, nokol: n.nokol }); lastQuery.current = "-"; setSuggestions(null); }}>
+                  <b>{n.nokol}</b> <span className="mute">{n.company_name}</span>
+                </button>
+              </li>
+            ))}
+            {!suggestions.length && <li className="mute">Tidak ada NOKOL yang cocok</li>}
+          </ul>
+        )}
+      </div>
       <label className="field grow">Keterangan (boleh kosong)
-        <input maxLength={60} placeholder={blank === "Tetap" ? "Tetap" : "mis. gelombang 2"} value={value.label}
+        <input maxLength={60} placeholder="mis. gelombang 2" value={value.label}
           onChange={(e) => change({ ...value, label: e.target.value })} />
       </label>
     </>
   );
-
-  const toggle = (id: string) => setSelected((old) => {
-    const next = new Set(old);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  });
 
   async function drop(event: DragEvent) {
     event.preventDefault();
@@ -237,6 +261,7 @@ export default function Upload({ user }: { user: User }) {
   const open = batch?.status === "open";
   const working = busy || !!sending || !!batch?.in_progress;
   const finished = (counts.success ?? 0) + (counts.failed ?? 0);
+  const skipped = counts.skipped ?? 0;
   const year = new Date().getFullYear();
 
   return (
@@ -249,7 +274,7 @@ export default function Upload({ user }: { user: User }) {
           <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
         </svg>
         <b>{over ? "Lepaskan untuk mengunggah" : "Tarik file, folder, atau ZIP ke sini"}</b>
-        <div className="mute">xlsx, xls, csv, pdf, docx · maksimal 50 MB per file. File belum dipindahkan ke folder final sebelum Anda konfirmasi.</div>
+        <div className="mute">xlsx, xls, csv, pdf, docx · maksimal 50 MB per file. File belum dipindahkan ke folder final sebelum Anda klik Upload.</div>
         <div className="row">
           <button disabled={!!sending} onClick={() => fileInput.current?.click()}>Pilih file atau ZIP</button>
           <button disabled={!!sending} onClick={() => folderInput.current?.click()}>Pilih folder</button>
@@ -280,7 +305,7 @@ export default function Upload({ user }: { user: User }) {
           <div className="row">
             <button aria-pressed={!filter} onClick={() => { setFilter(""); setPage(1); }}>Semua ({batch.total})</button>
             {(Object.keys(STATUS) as ItemStatus[]).filter((s) => counts[s]).map((s) => (
-              <button key={s} aria-pressed={filter === s} onClick={() => { setFilter(s); setPage(1); setSelected(new Set()); }}>
+              <button key={s} aria-pressed={filter === s} onClick={() => { setFilter(s); setPage(1); }}>
                 <span key={counts[s]} className={`badge pop ${STATUS[s][0]}`}>{counts[s]} {STATUS[s][1]}</span>
               </button>
             ))}
@@ -298,28 +323,26 @@ export default function Upload({ user }: { user: User }) {
             </div>
           )}
 
-          <datalist id="nokol-options">
-            {suggestions.map((n) => <option key={n.nokol} value={n.nokol}>{n.company_name}</option>)}
-          </datalist>
-          {open && <p className="mute">Klik sebuah file untuk mengisi jenis dan namanya. Centang beberapa file untuk mengisi sekaligus.</p>}
+          {open && <p className="mute">Klik sebuah file untuk mengisi jenis dan namanya. File yang dicentang ikut diupload.</p>}
 
           <div className="wrap">
             <table className="files">
               <thead><tr>
-                <th><input type="checkbox" aria-label="Pilih semua file" disabled={!open || busy}
-                  checked={selected.size > 0} onChange={() => (selected.size ? setSelected(new Set()) : selectAll())} /></th>
-                <th>Nama asli</th><th>Nama file sistem</th>
+                <th><input type="checkbox" aria-label="Sertakan semua file" disabled={!open || busy}
+                  checked={!skipped} onChange={() => includeAll(!!skipped)} /></th>
+                <th>Nama asli</th><th>Nama File Upload</th>
               </tr></thead>
               <tbody>
                 {rows.items.map((i) => {
-                  const editable = open && canSelect(i.status);
+                  const editable = open && canInclude(i.status);
                   const shown = editable && active === i.id;
                   return (
                     <Fragment key={i.id}>
                       <tr className={`${editable ? "pick" : ""}${shown ? " active" : ""}${i.status === "skipped" ? " off" : ""}`}
                         onClick={() => editable && openItem(i)}>
-                        <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Pilih ${i.original_filename}`}
-                          checked={selected.has(i.id)} disabled={!editable} onChange={() => toggle(i.id)} /></td>
+                        <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Sertakan ${i.original_filename}`}
+                          checked={i.status !== "skipped" && i.status !== "invalid"} disabled={!editable || busy}
+                          onChange={() => patch([i.id], { excluded: i.status !== "skipped" }, () => setActive(null))} /></td>
                         <td className="name">
                           {editable
                             ? <button className="linklike" aria-expanded={shown} onClick={(e) => { e.stopPropagation(); openItem(i); }}>{i.original_filename}</button>
@@ -330,7 +353,7 @@ export default function Upload({ user }: { user: User }) {
                           {i.proposed_filename ?? "—"}
                           <div className="mute">{i.target_folder}</div>
                           {i.status !== "ready" && <span className={`badge ${STATUS[i.status][0]}`}>{STATUS[i.status][1]}</span>}
-                          {i.message && i.status !== "skipped" && <div className="mute">{i.message}</div>}
+                          {i.message && !["skipped", "pending_classification"].includes(i.status) && <div className="mute">{i.message}</div>}
                         </td>
                       </tr>
                       {shown && (
@@ -342,10 +365,6 @@ export default function Upload({ user }: { user: User }) {
                             {fields(draft, setDraft, "Pilih")}
                             <div className="row actions">
                               <button className="primary" disabled={busy || i.status === "skipped"}>Simpan</button>
-                              <button type="button" disabled={busy}
-                                onClick={() => patch([i.id], { excluded: i.status !== "skipped" }, () => setActive(null))}>
-                                {i.status === "skipped" ? "Sertakan lagi" : "Jangan sertakan"}
-                              </button>
                               {i.status === "duplicate" && <button type="button" disabled={busy}
                                 onClick={() => patch([i.id], { keep_duplicate: true }, () => setActive(null))}>Tetap simpan duplikat</button>}
                               <button type="button" onClick={() => setActive(null)}>Tutup</button>
@@ -362,33 +381,11 @@ export default function Upload({ user }: { user: User }) {
             </table>
           </div>
 
-          {open && selected.size > 0 && (
-            <div className="bulkbar" role="region" aria-label="Isi beberapa file sekaligus">
-              <b>{selected.size} file dipilih</b>
-              <div className="row">
-                {fields(edit, setEdit, "Tetap")}
-                <div className="row actions">
-                  <button className="primary" disabled={busy || !Object.values(edit).some(Boolean)}
-                    onClick={() => patchSelected({ ...toBody(edit), ...(edit.label ? { label: edit.label } : {}) })}>Terapkan</button>
-                  <button disabled={busy} onClick={() => patchSelected({ excluded: true })}>Jangan sertakan</button>
-                  <button disabled={busy} onClick={() => patchSelected({ excluded: false })}>Sertakan lagi</button>
-                  {!!counts.duplicate && <button disabled={busy} onClick={() => patchSelected({ keep_duplicate: true })}>Tetap simpan duplikat</button>}
-                  <button onClick={() => setSelected(new Set())}>Batal pilih</button>
-                </div>
-              </div>
-              {error && <div className="alert error">{error}</div>}
-            </div>
-          )}
           <Pager page={page} size={SIZE} total={rows.total} onPage={setPage} />
 
           <div className="row" style={{ marginTop: 12 }}>
-            {open && <button className="primary" disabled={working || !counts.ready}
-              onClick={() => act("confirm", (r) => `${r.queued} file masuk antrean.`)}>Konfirmasi dan simpan {counts.ready ?? 0} file</button>}
-            {open && !!counts.failed && <button disabled={working} onClick={() => act("retry", (r) => `${r.queued} file diulang.`)}>Retry yang gagal</button>}
-            <a className="btn" href={`/api/uploads/${batch.id}/report.csv`} download>Unduh laporan CSV</a>
-            {open && <button disabled={working}
-              onClick={() => confirm("Batalkan batch? File yang belum tersimpan akan dibuang. File yang sudah tersimpan tetap ada.") && act("cancel", () => "Batch dibatalkan.")}>Batalkan batch</button>}
-            <button disabled={!!sending} onClick={forget}>Mulai batch baru</button>
+            {open && <button className="primary" disabled={working || !(counts.ready || counts.failed)} onClick={upload}>Upload</button>}
+            <button disabled={working} onClick={cancel}>Batalkan</button>
           </div>
         </div>
       )}

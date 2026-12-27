@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     # Storage (LocalAdapter). SFTP/FTPS menyusul di tahap 4.
     storage_root: str = "./storage_dev"
     folder_template: str = "{KATEGORI}"
-    filename_template: str = "DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}"
+    filename_template: str = "{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}"
 
     # Upload
     allowed_extensions: tuple[str, ...] = ("xlsx", "xls", "csv", "pdf", "docx")

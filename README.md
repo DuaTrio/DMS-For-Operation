@@ -25,7 +25,7 @@ Aplikasi ini belum siap dipakai di produksi.
 4. Preview menampilkan nama baru dan folder tujuan. Setelah dikonfirmasi, file dipindahkan.
 
 ```
-{KATEGORI}/DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}[_{KETERANGAN}].{ext}
+{KATEGORI}/{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}[_{KETERANGAN}].{ext}
 ```
 
 File yang sudah ada tidak pernah ditimpa: nama yang bentrok mendapat akhiran `_02`. Isi yang sama ditandai sebagai duplikat.

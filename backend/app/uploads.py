@@ -3,6 +3,7 @@
 import hashlib
 import tempfile
 import uuid
+from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
@@ -88,7 +89,13 @@ def receive(
                       for c in db.scalars(select(Category).where(Category.is_active.is_(True)))]
         found = classify(filename, relative_path, categories, {n: name for n, name, _ in rows},
                          settings.nokol_min_len, settings.nokol_max_len)
-        item.category_id, item.period_month, item.period_year = found.category_id, found.month, found.year
+        item.category_id = found.category_id
+        # Periode yang tidak tertulis di nama file memakai bulan dan tahun berjalan.
+        # Yang bertentangan tetap dikosongkan supaya dipilih pengguna.
+        today = date.today()
+        item.period_month = found.month or (today.month if "Bulan tidak terdeteksi" in found.reasons else None)
+        item.period_year = found.year or (today.year if "Tahun tidak terdeteksi" in found.reasons else None)
+        found.reasons = [r for r in found.reasons if r not in ("Bulan tidak terdeteksi", "Tahun tidak terdeteksi")]
         item.collective_id = next((cid for n, _, cid in rows if n == found.nokol), None)
         item.message = "; ".join(found.reasons)[:500] or None
 

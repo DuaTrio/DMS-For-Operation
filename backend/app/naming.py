@@ -14,6 +14,11 @@ def clean(value: str) -> str:
     return _ILLEGAL.sub("_", value.upper().replace(".", "")).strip("_")
 
 
+def name_part(value: str) -> str:
+    """Bagian nama file: spasi antar kata dipertahankan; "_" hanya dipakai sebagai pemisah bagian."""
+    return " ".join(_ILLEGAL.sub(" ", value.replace(".", "")).split())
+
+
 def folder_segment(value: str, max_len: int = 80) -> str:
     segment = clean(value)[:max_len].strip("_") or "TANPA_NAMA"
     return f"{segment}_X" if segment in _RESERVED else segment
@@ -32,19 +37,19 @@ def build_filename(
     template: str, *, category: str, month: int, year: int, nokol: str, company: str,
     ext: str, label: str = "", suffix: int = 1, max_len: int = 180,
 ) -> str:
-    company_part = clean(company) or "TANPA_NAMA"
-    extra = clean(label)[:60].strip("_")
+    company_part = name_part(company) or "TANPA NAMA"
+    extra = name_part(label)[:60].strip()
     tail = (f"_{extra}" if extra else "") + (f"_{suffix:02d}" if suffix > 1 else "") + f".{ext.lower()}"
 
     def render(name: str) -> str:
-        return clean(template.format_map({
-            "KATEGORI": category, "BULAN": MONTHS[month - 1], "TAHUN": str(year),
+        return template.format_map({
+            "KATEGORI": name_part(category), "BULAN": MONTHS[month - 1].title(), "TAHUN": str(year),
             "NOKOL": nokol, "PERUSAHAAN": name,
-        }))
+        })
 
     base = render(company_part)
     overflow = len(base) + len(tail) - max_len
     if overflow > 0:
         # Yang dipotong nama perusahaan; NOKOL dan periode harus tetap utuh.
-        base = render(company_part[: max(len(company_part) - overflow, 1)].rstrip("_"))
-    return base[: max_len - len(tail)].rstrip("_") + tail
+        base = render(company_part[: max(len(company_part) - overflow, 1)].rstrip())
+    return base[: max_len - len(tail)].rstrip(" _") + tail

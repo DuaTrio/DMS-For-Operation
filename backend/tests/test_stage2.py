@@ -14,7 +14,7 @@ from tests.helpers import category_id, login_client, user_id
 
 CATEGORIES = [(1, ["BUREKOL"]), (2, ["SETORAN"])]
 NOKOL = {"123456789": "PT MAJU JAYA", "223344556": "PT SINAR ABADI"}
-NAME = "DATA_BUREKOL_JANUARI_2026_123456789_PT_MAJU_JAYA"
+NAME = "BUREKOL_123456789_Januari 2026_PT MAJU JAYA"
 
 
 # ---------- penamaan & klasifikasi (fungsi murni) ----------
@@ -22,12 +22,12 @@ NAME = "DATA_BUREKOL_JANUARI_2026_123456789_PT_MAJU_JAYA"
 def _name(**extra):
     values = dict(category="BUREKOL", month=1, year=2026, nokol="012345678", company="PT. Maju/Jaya *", ext="XLSX")
     values.update(extra)
-    return naming.build_filename("DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}", **values)
+    return naming.build_filename("{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}", **values)
 
 
 def test_filename_cleans_illegal_characters_and_keeps_leading_zero():
-    assert _name() == "DATA_BUREKOL_JANUARI_2026_012345678_PT_MAJU_JAYA.xlsx"
-    assert _name(suffix=2).endswith("_PT_MAJU_JAYA_02.xlsx")
+    assert _name() == "BUREKOL_012345678_Januari 2026_PT Maju Jaya.xlsx"
+    assert _name(suffix=2).endswith("_PT Maju Jaya_02.xlsx")
 
 
 def test_filename_is_limited_to_180_characters():
@@ -169,7 +169,7 @@ def test_incomplete_item_stays_pending_until_bulk_edit(app, admin, master):
         "item_ids": [a["id"], b["id"]], "category_id": category_id(app, "SETORAN"),
         "month": 2, "year": 2027, "nokol": "223344556"})
     assert [i["status"] for i in r.json()["items"]] == ["ready", "ready"]
-    assert r.json()["items"][1]["proposed_filename"].endswith("PT_SINAR_ABADI_02.csv")
+    assert r.json()["items"][1]["proposed_filename"].endswith("PT SINAR ABADI_02.csv")
     admin.post(f"/api/uploads/{batch}/confirm")
     assert work(app) == 2
 
@@ -318,11 +318,11 @@ def test_report_csv_escapes_formulas(app, admin, master):
 
 def test_label_is_added_to_system_name():
     values = dict(category="BUREKOL", month=1, year=2026, nokol="1", company="PT ABC", ext="pdf")
-    template = "DATA_{KATEGORI}_{BULAN}_{TAHUN}_{NOKOL}_{PERUSAHAAN}"
-    base = "DATA_BUREKOL_JANUARI_2026_1_PT_ABC"
-    assert naming.build_filename(template, label="gelombang 2", **values) == f"{base}_GELOMBANG_2.pdf"
+    template = "{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}"
+    base = "BUREKOL_1_Januari 2026_PT ABC"
+    assert naming.build_filename(template, label="gelombang 2", **values) == f"{base}_gelombang 2.pdf"
     assert naming.build_filename(template, label="", **values) == f"{base}.pdf"
-    assert naming.build_filename(template, label="../x", suffix=2, **values) == f"{base}_X_02.pdf"
+    assert naming.build_filename(template, label="../x", suffix=2, **values) == f"{base}_x_02.pdf"
 
 
 def test_label_and_exclude_before_confirm(app, admin, master):
@@ -343,7 +343,7 @@ def test_label_and_exclude_before_confirm(app, admin, master):
     patch(first, excluded=False)
     assert statuses() == ["ready", "duplicate"]
     item = patch(first, label="gelombang 2")["items"][0]
-    assert item["proposed_filename"] == f"{NAME}_GELOMBANG_2.csv"
+    assert item["proposed_filename"] == f"{NAME}_gelombang 2.csv"
     assert patch(first, label="")["items"][0]["proposed_filename"] == f"{NAME}.csv"
     patch(first, excluded=True)
     patch(copy, excluded=True)
