@@ -65,7 +65,8 @@ export default function Categories({ user }: { user: User }) {
                       ) : (
                         <button onClick={() => setEdit({ id: c.id, name: c.name, keywords: c.keywords.join(", ") })}>Ubah</button>
                       )}
-                      <button disabled={busy} onClick={() => patch(c.id, { is_active: !c.is_active }, c.is_active ? "Kategori dinonaktifkan." : "Kategori diaktifkan.")}>
+                      <button disabled={busy} onClick={() => (!c.is_active || confirm(`Nonaktifkan kategori ${c.code}? File baru tidak bisa memakai kategori ini.`))
+                        && patch(c.id, { is_active: !c.is_active }, c.is_active ? "Kategori dinonaktifkan." : "Kategori diaktifkan.")}>
                         {c.is_active ? "Nonaktifkan" : "Aktifkan"}
                       </button>
                     </div>

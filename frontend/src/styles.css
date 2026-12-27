@@ -103,6 +103,34 @@ tr.editor td{background:#f8fafb;border-left:3px solid var(--teal);padding:12px}
 tr.editor .row{align-items:flex-end;margin:0}
 .grow{flex:1;min-width:160px}
 .row.actions{align-items:center}
-.suggest{position:relative;min-width:210px}.suggest input{width:100%}
-.suggest ul{list-style:none;margin:4px 0 0;padding:4px;position:absolute;z-index:3;left:0;min-width:100%;width:max-content;max-width:320px;max-height:240px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #08202826}
-.suggest li.mute{padding:6px 8px}.suggest li button{width:100%;text-align:left;border:0}.suggest li button:hover,.suggest li button:focus{background:#0068801a}
+.filters{align-items:flex-end}.filters select,.filters input{min-width:0}
+td.filename{overflow-wrap:anywhere;min-width:220px}
+.card.filters{position:relative;z-index:5}
+.sort{border:0;background:none;padding:0;min-height:0;gap:4px;font:inherit;font-weight:600;color:var(--mute)}
+button.sort:hover{transform:none;box-shadow:none;color:var(--teal)}
+th[aria-sort] .sort{color:var(--teal)}
+.sort span{font-size:10px}
+.nokol,.period{position:relative}.nokol{min-width:200px}.nokol input{width:100%}
+.wrap:has(.nokol-list){overflow:visible}
+.nokol-list,.popover{position:absolute;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0820281f;color:var(--ink);font-size:13px}
+.nokol-list{width:max(100%,300px)}
+.nokol-list ul{list-style:none;margin:0;padding:4px;max-height:264px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.nokol-list li{display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:6px;cursor:pointer}
+.nokol-list li[aria-selected="true"]{background:#00688014}
+.nokol-list li[data-chosen]{background:#00688026;font-weight:600}
+.nokol-list .number{flex:none;width:52px;text-align:center;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.nokol-list .company{min-width:0;overflow-wrap:anywhere}
+.nokol-list mark{background:#f0582033;color:inherit;border-radius:2px}
+.nokol-list .note{padding:8px 12px;color:var(--mute);font-size:12px}
+.period>button{justify-content:space-between;gap:8px;white-space:nowrap}
+.popover{display:flex;width:min(460px,calc(100vw - 32px));padding:8px;gap:8px}
+.popover ul{list-style:none;margin:0;padding:0 8px 0 0;border-right:1px solid var(--line);flex:none}
+.popover ul button,.popover .months button{width:100%;border-color:transparent;min-height:32px;padding:4px 8px}
+.popover ul button{justify-content:flex-start;white-space:nowrap}
+.popover [aria-pressed="true"]{background:#0068801a;color:var(--teal);font-weight:600}
+.popover .custom{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.popover .year,.popover .actions{display:flex;justify-content:space-between;gap:8px}
+.popover .months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.popover .range{display:grid;grid-template-columns:1fr 1fr;gap:8px}.popover .range input{width:100%;min-width:0}
+@media(max-width:560px){.popover{flex-direction:column}.popover ul{display:grid;grid-template-columns:1fr 1fr;border-right:0;padding:0}}
+.period.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}.period.field>button,.popover{font-size:13px;color:var(--ink)}

@@ -4,7 +4,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import client_ip, record
@@ -90,7 +90,9 @@ def list_nokol(
         else:
             stmt = stmt.where(Company.name.contains(normalize_company(term)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    rows = db.execute(stmt.order_by(CollectiveNumber.nokol).offset((page - 1) * size).limit(size)).all()
+    rows = db.execute(stmt.order_by(
+        (CollectiveNumber.nokol == term).desc(),  # yang persis sama tampil paling atas
+        cast(CollectiveNumber.nokol, BigInteger), CollectiveNumber.nokol).offset((page - 1) * size).limit(size)).all()
     items = [{"nokol": n.nokol, "company_id": c.id, "company_name": c.name} for n, c in rows]
     return {"items": items, "page": page, "size": size, "total": total}
 

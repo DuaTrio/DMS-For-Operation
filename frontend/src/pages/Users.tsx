@@ -65,7 +65,10 @@ export default function Users({ me }: { me: User }) {
               <tr key={u.id}>
                 <td>{u.full_name}<div className="mute">{u.username}</div></td>
                 <td>
-                  <select aria-label={`Role ${u.username}`} value={u.role} disabled={busy || u.id === me.id} onChange={(e) => update(u, { role: e.target.value })}>
+                  <select aria-label={`Role ${u.username}`} value={u.role} disabled={busy || u.id === me.id} onChange={(e) => {
+                    const role = e.target.value;
+                    if (confirm(`Ubah role ${u.username} menjadi ${role}? Hak aksesnya langsung berubah.`)) update(u, { role });
+                  }}>
                     <option value="admin">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option>
                   </select>
                 </td>
@@ -81,7 +84,8 @@ export default function Users({ me }: { me: User }) {
                 <td>
                   <div className="row">
                     <span className={`badge ${u.is_active ? "ok" : "idle"}`}>{u.is_active ? "Aktif" : "Nonaktif"}</span>
-                    {u.id !== me.id && <button disabled={busy} onClick={() => update(u, { is_active: !u.is_active })}>{u.is_active ? "Nonaktifkan" : "Aktifkan"}</button>}
+                    {u.id !== me.id && <button disabled={busy} onClick={() => (!u.is_active || confirm(`Nonaktifkan ${u.username}? Pengguna ini tidak bisa login sampai diaktifkan lagi.`))
+                      && update(u, { is_active: !u.is_active })}>{u.is_active ? "Nonaktifkan" : "Aktifkan"}</button>}
                   </div>
                 </td>
               </tr>

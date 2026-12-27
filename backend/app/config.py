@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     # Storage (LocalAdapter). SFTP/FTPS menyusul di tahap 4.
     storage_root: str = "./storage_dev"
-    folder_template: str = "{KATEGORI}"
+    folder_template: str = "{KATEGORI}/{TAHUN}/{NOKOL}"
     filename_template: str = "{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}"
 
     # Upload

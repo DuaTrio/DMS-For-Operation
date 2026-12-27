@@ -16,3 +16,8 @@ export interface Batch {
   id: string; source: string; status: "open" | "cancelled"; total: number;
   counts: Partial<Record<ItemStatus, number>>; stored_bytes: number; in_progress: number;
 }
+export interface DocumentRow {
+  id: string; doc_code: string; filename: string; original_filename: string; category: string;
+  month: number; year: number; nokol: string; company: string; size_bytes: number;
+  uploaded_by: string; uploaded_at: string;
+}

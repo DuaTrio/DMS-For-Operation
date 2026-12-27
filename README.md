@@ -11,7 +11,8 @@ Di tampilan aplikasi, nama yang dipakai adalah **MODA**.
 | Login, peran (Administrator, Operator, Viewer), pembatasan kategori | Selesai |
 | Kategori, master perusahaan dan NOKOL (termasuk impor CSV) | Selesai |
 | Upload massal (file, folder, ZIP), preview, edit massal, konfirmasi, retry, laporan CSV | Selesai |
-| Dashboard, Document Management (pencarian), Tracker | Belum dibuat |
+| Halaman Dokumen: cari, filter, unduh | Selesai |
+| Dashboard, Tracker | Belum dibuat |
 | Penyimpanan SFTP/FTPS | Belum dibuat; file disimpan di folder lokal |
 | PostgreSQL | Belum diuji; pengembangan memakai SQLite |
 
@@ -25,7 +26,7 @@ Aplikasi ini belum siap dipakai di produksi.
 4. Preview menampilkan nama baru dan folder tujuan. Setelah dikonfirmasi, file dipindahkan.
 
 ```
-{KATEGORI}/{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}[_{KETERANGAN}].{ext}
+{KATEGORI}/{TAHUN}/{NOKOL}/{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}[_{KETERANGAN}].{ext}
 ```
 
 File yang sudah ada tidak pernah ditimpa: nama yang bentrok mendapat akhiran `_02`. Isi yang sama ditandai sebagai duplikat.

@@ -79,6 +79,9 @@ class LocalAdapter:
         destination.parent.mkdir(parents=True, exist_ok=True)
         self._publish(self.resolve(source), destination)
 
+    def local_path(self, remote_path: str) -> Path:
+        return self.resolve(remote_path)
+
     def exists(self, remote_path: str) -> bool:
         return self.resolve(remote_path).exists()
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from .config import Settings
 from .db import add_missing_columns, make_engine
 from .models import Base
-from .routers import auth, categories, master, uploads, users
+from .routers import auth, categories, documents, master, uploads, users
 from .storage import LocalAdapter
 from .worker import run_forever
 
@@ -44,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
     app.state.storage = LocalAdapter(settings.storage_root)
 
-    for module in (auth, users, categories, master, uploads):
+    for module in (auth, users, categories, master, uploads, documents):
         app.include_router(module.router)
 
     @app.get("/api/health")

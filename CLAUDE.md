@@ -4,18 +4,18 @@
 Aplikasi pusat pengelolaan dokumen perusahaan: klasifikasi otomatis, penamaan otomatis, bulk upload, pencarian metadata, tracking, dan monitoring storage. File fisik berada di centralized storage (SFTP/FTPS/FTP); database hanya menyimpan metadata, indeks, dan audit.
 
 ## Status proyek
-- Tahap saat ini: **tahap 1–2 selesai (backend dan frontend); tahap 3 menunggu persetujuan**. Dokumen desain ada di `docs/01`–`docs/06`, prototype di `prototype/index.html`.
+- Tahap saat ini: **tahap 1–2 selesai (backend dan frontend); tahap 3 sebagian (halaman Dokumen) sudah dibangun**. Dokumen desain ada di `docs/01`–`docs/06`, prototype di `prototype/index.html`.
 - Stack yang **disetujui**: React + Vite + TypeScript (frontend, di `frontend/`), Python 3.12 + FastAPI (backend), PostgreSQL (database, belum dipakai; pengembangan memakai SQLite). Antrean job saat ini memakai tabel `upload_items`.
 - **Tahap 1 (backend) selesai:** login dengan Argon2id dan sesi server-side, RBAC (admin/operator/viewer), kategori dinamis, pembatasan kategori per pengguna, master perusahaan dan NOKOL (termasuk impor CSV), dan audit log.
 - **Tahap 2 (backend) selesai:** bulk upload per file dan ZIP, validasi isi file, klasifikasi dari nama file dan folder, preview, edit massal, konfirmasi, worker, retry, batal, laporan CSV, rename ke storage lokal. Penyimpangan dari desain: `docs/architecture/TAHAP2.md`.
-- **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Dashboard, Document Management, dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan.
+- **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Halaman Dokumen (cari, filter, unduh) sudah ada; Dashboard dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan.
 - Git repository lokal di branch `main`. File uji di `simulasi/0*/` tidak masuk git; buat ulang dengan `python simulasi/buat_file_uji.py`.
 
 ## Arsitektur
 Lihat `docs/01-arsitektur.md`. Pisahkan frontend, backend, database, dan storage. Modul backend: `auth`, `documents`, `classification`, `uploads`, `storage`, `jobs`, `audit`, `dashboard`, `settings`.
 
 ## Konvensi folder
-- Struktur storage: `{KATEGORI}` saja; nama file `{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}[_{KETERANGAN}].{ext}`. Diubah atas permintaan pengguna; `docs/03` masih memuat susunan lama.
+- Struktur storage: `{KATEGORI}/{TAHUN}/{NOKOL}`; nama file `{KATEGORI}_{NOKOL}_{BULAN} {TAHUN}_{PERUSAHAAN}[_{KETERANGAN}].{ext}`. Diubah atas permintaan pengguna; `docs/03` masih memuat susunan lama.
 - Kategori, kata kunci, dan template **tidak boleh di-hardcode**; baca dari database/settings.
 - Jangan pernah menimpa file. Nama bentrok memakai akhiran `_02`.
 
@@ -60,7 +60,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Jalankan tes backend (54 tes, lulus):
+Jalankan tes backend (60 tes, lulus):
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```

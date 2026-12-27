@@ -126,12 +126,12 @@ def test_upload_preview_confirm_and_store(app, admin, master):
     item = send(admin, batch, "burekol jan 2026 123456789.csv")
     assert item["status"] == "ready"
     assert item["proposed_filename"] == NAME + ".csv"
-    assert item["target_folder"] == "BUREKOL"
+    assert item["target_folder"] == "BUREKOL/2026/123456789"
     assert stored_files(app)[0].startswith("_STAGING/")  # belum ke folder final
 
     assert admin.post(f"/api/uploads/{batch}/confirm").json()["queued"] == 1
     assert work(app) == 1
-    assert stored_files(app) == [f"BUREKOL/{NAME}.csv"]
+    assert stored_files(app) == [f"BUREKOL/2026/123456789/{NAME}.csv"]
     summary = admin.get(f"/api/uploads/{batch}").json()
     assert summary["counts"] == {"success": 1} and summary["stored_bytes"] > 0
     with app.state.SessionLocal() as db:
@@ -230,14 +230,14 @@ def test_crash_after_move_is_recovered(app, admin, master, monkeypatch):
     monkeypatch.setattr(app.state.storage, "move", move_then_die)
     work(app)
     assert admin.get(f"/api/uploads/{batch}").json()["counts"] == {"success": 1}
-    assert count(app, Document) == 1 and stored_files(app) == [f"BUREKOL/{NAME}.csv"]
+    assert count(app, Document) == 1 and stored_files(app) == [f"BUREKOL/2026/123456789/{NAME}.csv"]
 
 
 def test_foreign_file_at_target_is_not_overwritten(app, admin, master):
     batch = new_batch(admin)
     send(admin, batch, "BUREKOL_JAN_2026_123456789.csv", b"baru\n")
     admin.post(f"/api/uploads/{batch}/confirm")
-    foreign = app.state.storage.root / f"BUREKOL/{NAME}.csv"
+    foreign = app.state.storage.root / f"BUREKOL/2026/123456789/{NAME}.csv"
     foreign.parent.mkdir(parents=True)
     foreign.write_bytes(b"lama\n")
     work(app)
@@ -304,7 +304,7 @@ def test_cancel_removes_staging_only(app, admin, master):
     work(app)
     send(admin, batch, "belum jelas.csv", b"b\n")
     assert admin.post(f"/api/uploads/{batch}/cancel").status_code == 200
-    assert stored_files(app) == [f"BUREKOL/{NAME}.csv"]
+    assert stored_files(app) == [f"BUREKOL/2026/123456789/{NAME}.csv"]
 
 
 def test_report_csv_escapes_formulas(app, admin, master):

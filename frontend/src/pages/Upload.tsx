@@ -1,10 +1,11 @@
 import { DragEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText } from "../api";
+import NokolAutocomplete from "../components/NokolAutocomplete";
 import { clientRef, formatSize, fromDrop, fromFileList, MONTHS, PickedFile, pool } from "../lib/files";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { useAction } from "../lib/useAction";
-import type { Batch, Category, Item, ItemStatus, Nokol, Paged, User } from "../types";
+import type { Batch, Category, Item, ItemStatus, Paged, User } from "../types";
 
 const STATUS: Record<ItemStatus, [string, string]> = {
   ready: ["ok", "Siap"], pending_classification: ["bad", "Nama Belum Sesuai"], duplicate: ["wait", "Duplikat"],
@@ -35,8 +36,6 @@ export default function Upload({ user }: { user: User }) {
   const [active, setActive] = useState<string | null>(null);
   const [draft, setDraft] = useState(NO_CHANGE);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [suggestions, setSuggestions] = useState<Nokol[] | null>(null); // null = daftar sugesti tertutup
-  const lastQuery = useRef("");
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [unsent, setUnsent] = useState<{ picked: PickedFile; reason: string }[]>([]);
   const [over, setOver] = useState(false);
@@ -190,19 +189,11 @@ export default function Upload({ user }: { user: User }) {
   function openItem(item: Item) {
     if (active === item.id) return setActive(null);
     setActive(item.id);
-    setSuggestions(null);
     setDraft({
       category_id: String(item.category_id ?? ""), month: String(item.month ?? new Date().getMonth() + 1),
       year: String(item.year ?? new Date().getFullYear()),
       nokol: item.nokol ?? "", label: item.label ?? "",
     });
-  }
-
-  function searchNokol(value: string) {
-    lastQuery.current = value;
-    api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(value.trim())}&size=8`)
-      .then((r) => { if (lastQuery.current === value) setSuggestions(r.items); }) // jawaban lama diabaikan
-      .catch(() => undefined);
   }
 
   const fields = (value: typeof NO_CHANGE, change: (v: typeof NO_CHANGE) => void, blank: string) => (
@@ -225,25 +216,7 @@ export default function Upload({ user }: { user: User }) {
           {Array.from({ length: 8 }, (_, i) => year + 2 - i).map((y) => <option key={y}>{y}</option>)}
         </select>
       </label>
-      <div className="suggest" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { lastQuery.current = "-"; setSuggestions(null); } }}>
-        <label className="field">NOKOL
-          <input placeholder="Ketik NOKOL atau perusahaan" autoComplete="off" value={value.nokol}
-            onFocus={() => searchNokol(value.nokol)}
-            onChange={(e) => { change({ ...value, nokol: e.target.value }); searchNokol(e.target.value); }} />
-        </label>
-        {suggestions && (
-          <ul>
-            {suggestions.map((n) => (
-              <li key={n.nokol}>
-                <button type="button" onClick={() => { change({ ...value, nokol: n.nokol }); lastQuery.current = "-"; setSuggestions(null); }}>
-                  <b>{n.nokol}</b> <span className="mute">{n.company_name}</span>
-                </button>
-              </li>
-            ))}
-            {!suggestions.length && <li className="mute">Tidak ada NOKOL yang cocok</li>}
-          </ul>
-        )}
-      </div>
+      <NokolAutocomplete label="NOKOL" value={value.nokol} onChange={(nokol) => change({ ...value, nokol })} />
       <label className="field grow">Keterangan (boleh kosong)
         <input maxLength={60} placeholder="mis. gelombang 2" value={value.label}
           onChange={(e) => change({ ...value, label: e.target.value })} />
