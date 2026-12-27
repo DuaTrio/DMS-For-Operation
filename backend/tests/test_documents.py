@@ -71,3 +71,38 @@ def test_nokol_suggestions_put_exact_match_first(admin):
         return [i["nokol"] for i in admin.get("/api/master/nokol", params={"q": q}).json()["items"]]
 
     assert order("2") == ["2", "12", "20"] and order("") == ["2", "12", "20"]
+
+
+def test_upload_history_is_per_operator(app, admin, operator, viewer, master):  # noqa: F811
+    _store(app, admin, "burekol jan 2026 123456789.csv")
+
+    def total(client):
+        return client.get("/api/documents", params={"history": True}).json()["total"]
+
+    assert total(admin) == 1 and total(operator) == 0
+    assert viewer.get("/api/documents", params={"history": True}).status_code == 403
+
+
+def test_rename_and_delete_document(app, admin, operator, viewer, master):  # noqa: F811
+    _store(app, admin, "burekol jan 2026 123456789.csv")
+    storage = app.state.storage
+    doc = admin.get("/api/documents").json()["items"][0]
+    url = f"/api/documents/{doc['id']}"
+    body = {"category_id": category_id(app, "SETORAN"), "month": 3, "year": 2025, "nokol": "123456789", "label": "revisi"}
+
+    assert viewer.patch(url, json=body).status_code == 403
+    assert operator.patch(url, json=body).status_code == 403  # bukan unggahannya
+    assert operator.delete(url).status_code == 403
+    assert admin.patch(url, json={**body, "nokol": "999"}).status_code == 422
+
+    name = admin.patch(url, json=body).json()["filename"]
+    assert name.startswith("SETORAN_123456789_Maret 2025_") and name.endswith("_revisi.csv")
+    assert storage.exists(f"SETORAN/2025/123456789/{name}")
+    assert admin.patch(url, json={**body, "label": "REVISI"}).json()["filename"].endswith("_REVISI.csv")
+    assert admin.get(f"{url}/download").status_code == 200
+
+    assert admin.delete(url).status_code == 200
+    assert admin.get("/api/documents").json()["total"] == 0 and admin.get(f"{url}/download").status_code == 404
+    kept = list((storage.root / "_TERHAPUS" / doc["id"]).iterdir())
+    assert len(kept) == 1 and kept[0].read_bytes()
+    assert admin.delete(url).status_code == 404

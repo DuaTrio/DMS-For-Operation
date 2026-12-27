@@ -3,8 +3,9 @@ import type { Role } from "../types";
 /** Menu aplikasi dan role yang boleh membukanya. Izin sebenarnya tetap diperiksa di backend. */
 export const PAGES: { path: string; label: string; roles: Role[] }[] = [
   { path: "upload", label: "Upload Documents", roles: ["admin", "operator"] },
+  { path: "history", label: "Riwayat Upload", roles: ["admin", "operator"] },
   { path: "documents", label: "Dokumen", roles: ["admin", "operator", "viewer"] },
-  { path: "nokol", label: "Master NOKOL", roles: ["admin", "operator"] },
+  { path: "nokol", label: "Management Nokol", roles: ["admin", "operator"] },
   { path: "categories", label: "Kategori", roles: ["admin"] },
   { path: "users", label: "Pengguna", roles: ["admin"] },
 ];

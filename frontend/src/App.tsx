@@ -67,6 +67,7 @@ export default function App() {
         {page && <main key={page.path} className="page">
           {page.path !== "users" && <h2>{page.label}</h2>}
           {page.path === "documents" && <Documents />}
+          {page.path === "history" && <Documents history={user.role} />}
           {page.path === "upload" && <Upload user={user} />}
           {page.path === "nokol" && <MasterNokol user={user} />}
           {page.path === "categories" && <Categories user={user} />}

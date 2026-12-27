@@ -91,7 +91,7 @@ cd ..
 
 Backend (port 8000) dan frontend (port 5173) terbuka di jendela masing-masing. Buka http://localhost:5173.
 
-Di database baru, isi dulu **Kategori** dan **Master NOKOL**, atau pakai data contoh di bawah. Tanpa keduanya semua file berstatus Perlu klasifikasi.
+Di database baru, isi dulu **Kategori** dan **Management Nokol**, atau pakai data contoh di bawah. Tanpa keduanya semua file berstatus Perlu klasifikasi.
 
 `start-dev.cmd` mematikan syarat HTTPS pada cookie (`DMS_COOKIE_SECURE=false`). Itu hanya untuk pengembangan lokal.
 

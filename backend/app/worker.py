@@ -69,7 +69,7 @@ def _reserve(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
         collective_id=item.collective_id, period_month=item.period_month, period_year=item.period_year,
         original_filename=item.original_filename, current_filename=name, storage_path=path,
         path_key=path.lower(), extension=item.extension, size_bytes=item.size_bytes, sha256=item.sha256,
-        status="storing", uploaded_by=owner.id,
+        status="storing", uploaded_by=owner.id, label=item.label,
     )
     db.add(document)
     db.flush()

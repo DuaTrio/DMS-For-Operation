@@ -125,7 +125,8 @@ class Document(Base):
     extension: Mapped[str] = mapped_column(String(10))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64), index=True)
-    status: Mapped[str] = mapped_column(String(16))  # storing, stored
+    status: Mapped[str] = mapped_column(String(16))  # storing, stored, deleted
+    label: Mapped[str | None] = mapped_column(String(60), nullable=True)  # keterangan opsional di nama file
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

@@ -155,8 +155,11 @@ def evaluate(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
     item.path_key = f"{folder}/{name}".lower()
 
 
-def free_path(db: Session, storage: StorageAdapter, settings: Settings, item: UploadItem) -> tuple[str, str]:
-    """Folder dan nama yang belum dipakai dokumen, item lain, atau file di storage."""
+def free_path(db: Session, storage: StorageAdapter, settings: Settings, item, own_key: str = "") -> tuple[str, str]:
+    """Folder dan nama yang belum dipakai dokumen, item lain, atau file di storage.
+
+    'item' boleh UploadItem atau Document; 'own_key' adalah path dokumen itu sendiri saat diganti namanya.
+    """
     category = db.get(Category, item.category_id)
     collective = db.get(CollectiveNumber, item.collective_id)
     company = db.get(Company, collective.company_id)
@@ -181,6 +184,6 @@ def free_path(db: Session, storage: StorageAdapter, settings: Settings, item: Up
     while True:
         name = candidate(suffix)
         path = f"{folder}/{name}"
-        if path.lower() not in used and not storage.exists(path):
+        if path.lower() == own_key or (path.lower() not in used and not storage.exists(path)):
             return folder, name
         suffix += 1

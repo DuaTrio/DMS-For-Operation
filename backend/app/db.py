@@ -26,8 +26,12 @@ def make_engine(url: str) -> Engine:
 
 def add_missing_columns(engine: Engine) -> None:
     """create_all tidak menambah kolom pada tabel lama; kolom baru ditambahkan di sini."""
-    added = {"upload_items": ("label", "VARCHAR(60)"), "users": ("deleted_at", "TIMESTAMP")}
-    for table, (column, kind) in added.items():
+    added = (("upload_items", "label", "VARCHAR(60)"), ("users", "deleted_at", "TIMESTAMP"), ("documents", "label", "VARCHAR(60)"))
+    for table, column, kind in added:
         if column not in {c["name"] for c in inspect(engine).get_columns(table)}:
             with engine.begin() as connection:
                 connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {kind}"))
+                if table == "documents":
+                    # Keterangan dokumen lama diambil dari item upload-nya.
+                    connection.execute(text(
+                        "UPDATE documents SET label = (SELECT label FROM upload_items WHERE upload_items.document_id = documents.id)"))

@@ -163,3 +163,5 @@ input[aria-invalid="true"]{border-color:#96201f}.err{color:#96201f}
 dialog{border:1px solid var(--line);border-radius:10px;padding:20px;width:min(440px,calc(100vw - 32px));color:var(--ink)}
 dialog::backdrop{background:#08202866}dialog h3{font-size:15px}dialog dl{display:grid;grid-template-columns:110px 1fr;gap:8px}dialog dt{color:var(--mute)}dialog dd{margin:0}
 @media(max-width:900px){.sheet fieldset{grid-template-columns:1fr}}
+dialog.rename{overflow:visible}.rename .filename{overflow-wrap:anywhere;margin:4px 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair input,.pair select{width:100%;min-width:0}

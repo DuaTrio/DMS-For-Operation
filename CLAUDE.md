@@ -40,7 +40,7 @@ Skill adalah instruksi, bukan agen otonom. Jangan mengklaim pekerjaan paralel ke
 
 ## Keamanan (wajib)
 - Password: Argon2id. Cookie sesi: `HttpOnly`, `Secure`.
-- RBAC diperiksa di backend untuk setiap endpoint. Peran: Administrator (semua), Operator (upload, dokumen, master NOKOL), Viewer (dokumen saja). Semua peran melihat semua kategori; login memakai NPP (angka). Lihat `docs/architecture/HAK_AKSES.md`.
+- RBAC diperiksa di backend untuk setiap endpoint. Peran: Administrator (semua), Operator (upload, riwayat upload, dokumen, management NOKOL), Viewer (dokumen saja). Semua peran melihat semua kategori; login memakai NPP (angka). Lihat `docs/architecture/HAK_AKSES.md`.
 - Validasi upload, ZIP aman (tanpa `..`/path absolut, batas jumlah dan ukuran), dan cegah path traversal.
 - Aksi penting masuk audit log yang tidak bisa diubah oleh akun aplikasi.
 
@@ -60,7 +60,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Jalankan tes backend (62 tes, lulus):
+Jalankan tes backend (63 tes, lulus):
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```

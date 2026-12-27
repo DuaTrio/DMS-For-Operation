@@ -4,14 +4,16 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import client_ip, record
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, require_roles
 from ..models import (
-    Category, CollectiveNumber, Company, Document, DocumentEvent, User,
+    Category, CollectiveNumber, Company, Document, DocumentEvent, User, utcnow,
 )
+from ..uploads import free_path
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -41,6 +43,7 @@ def _utc(value: datetime) -> datetime:
 @router.get("")
 def search(
     q: str = Query("", max_length=100),
+    history: bool = False,  # riwayat upload: Operator hanya melihat unggahannya sendiri
     category_id: int | None = None,
     month: int | None = Query(None, ge=1, le=12),
     year: int | None = Query(None, ge=2000, le=2099),
@@ -75,6 +78,11 @@ def search(
                           (Document.period_year, year), (CollectiveNumber.nokol, nokol.strip() or None)):
         if value is not None:
             query = query.where(column == value)
+    if history:
+        if user.role == "viewer":
+            raise HTTPException(403, "Riwayat upload hanya untuk Administrator dan Operator")
+        if user.role != "admin":
+            query = query.where(Document.uploaded_by == user.id)
     if uploaded_from is not None:
         query = query.where(Document.uploaded_at >= _utc(uploaded_from))
     if uploaded_before is not None:
@@ -90,7 +98,7 @@ def search(
     return {"page": page, "size": size, "total": total, "items": [{
         "id": d.id, "doc_code": d.doc_code, "filename": d.current_filename,
         "original_filename": d.original_filename, "category": code, "month": d.period_month,
-        "year": d.period_year, "nokol": number, "company": company, "size_bytes": d.size_bytes,
+        "year": d.period_year, "nokol": number, "company": company, "size_bytes": d.size_bytes, "category_id": d.category_id, "label": d.label or "",
         "uploaded_by": uploader, "uploaded_at": d.uploaded_at.isoformat() + "Z",
     } for d, code, number, company, uploader in rows]}
 
@@ -110,3 +118,104 @@ def download(document_id: str, request: Request, user: User = Depends(current_us
     db.commit()
     return FileResponse(path, filename=document.current_filename, media_type="application/octet-stream",
                         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+
+
+class DocumentPatch(BaseModel):
+    category_id: int
+    month: int = Field(ge=1, le=12)
+    year: int = Field(ge=2000, le=2099)
+    nokol: str = Field(min_length=1, max_length=30)
+    label: str = Field(default="", max_length=60)
+
+
+def _own_document(db: Session, document_id: str, user: User) -> Document:
+    """Operator hanya boleh mengubah unggahannya sendiri; Administrator semuanya."""
+    document = db.scalar(_visible(select(Document)).where(Document.id == document_id))
+    if document is None:
+        raise HTTPException(404, "Dokumen tidak ditemukan")
+    if user.role != "admin" and document.uploaded_by != user.id:
+        raise HTTPException(403, "Anda hanya bisa mengubah dokumen yang Anda upload sendiri")
+    return document
+
+
+def _relocate(storage, source: str, target: str) -> None:
+    if source.lower() == target.lower():  # hanya beda huruf besar/kecil: lewat nama sementara
+        temporary = f"{source}.pindah"
+        storage.move(source, temporary)
+        source = temporary
+    storage.move(source, target)
+
+
+def _move_and_commit(db: Session, storage, document: Document, target: str) -> None:
+    """Memindahkan file lalu menyimpan metadata; file dikembalikan bila penyimpanan gagal."""
+    source = document.storage_path
+    if target != source:
+        if not storage.exists(source):
+            raise HTTPException(409, "File tidak ada di storage. Hubungi administrator.")
+        try:
+            _relocate(storage, source, target)
+        except OSError:
+            raise HTTPException(409, "File tidak bisa dipindahkan. Coba lagi.") from None
+    document.storage_path, document.path_key = target, target.lower()
+    document.version += 1
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        if target != source:
+            _relocate(storage, target, source)
+        raise
+
+
+def _snapshot(d: Document) -> dict:
+    return {"filename": d.current_filename, "path": d.storage_path, "category_id": d.category_id,
+            "month": d.period_month, "year": d.period_year, "collective_id": d.collective_id}
+
+
+@router.patch("/{document_id}")
+def rename(document_id: str, body: DocumentPatch, request: Request,
+           user: User = Depends(require_roles("admin", "operator")), db: Session = Depends(get_db)) -> dict:
+    """Mengubah data pembentuk nama; nama dan folder disusun ulang dengan aturan yang sama seperti upload."""
+    document = _own_document(db, document_id, user)
+    category = db.get(Category, body.category_id)
+    if category is None or (not category.is_active and category.id != document.category_id):
+        raise HTTPException(422, "Jenis file tidak ditemukan atau tidak aktif")
+    collective = db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == body.nokol.strip()))
+    if collective is None:
+        raise HTTPException(422, "NOKOL belum terdaftar")
+    label = body.label.strip()
+    changed = (body.category_id, body.month, body.year, collective.id, label) != (
+        document.category_id, document.period_month, document.period_year, document.collective_id, document.label or "")
+    if not changed:
+        return {"filename": document.current_filename}
+
+    before = _snapshot(document)
+    document.category_id, document.collective_id = category.id, collective.id
+    document.period_month, document.period_year, document.label = body.month, body.year, label or None
+    state = request.app.state
+    folder, name = free_path(db, state.storage, state.settings, document, own_key=document.path_key)
+    document.current_filename = name
+    target = f"{folder}/{name}"
+    after = {**_snapshot(document), "path": target}
+    db.add(DocumentEvent(document_id=document.id, actor_id=user.id, action="renamed",
+                         before_value=before, after_value=after))
+    record(db, actor_id=user.id, action="document_renamed", target=document.doc_code,
+           detail={"before": before["filename"], "after": name}, ip=client_ip(request))
+    _move_and_commit(db, state.storage, document, target)
+    return {"filename": name}
+
+
+@router.delete("/{document_id}")
+def delete_document(document_id: str, request: Request,
+                    user: User = Depends(require_roles("admin", "operator")), db: Session = Depends(get_db)) -> dict:
+    """Dokumen hilang dari aplikasi, tetapi file dipindah ke folder _TERHAPUS (tidak dimusnahkan)."""
+    document = _own_document(db, document_id, user)
+    before = _snapshot(document)
+    target = f"_TERHAPUS/{document.id}/{document.current_filename}"
+    document.status, document.updated_at = "deleted", utcnow()
+    db.add(DocumentEvent(document_id=document.id, actor_id=user.id, action="deleted",
+                         before_value=before, after_value={"path": target}))
+    record(db, actor_id=user.id, action="document_deleted", target=document.doc_code,
+           detail={"filename": document.current_filename}, ip=client_ip(request))
+    _move_and_commit(db, request.app.state.storage, document, target)
+    return {"ok": True}

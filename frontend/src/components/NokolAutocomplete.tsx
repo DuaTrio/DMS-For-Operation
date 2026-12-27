@@ -49,7 +49,10 @@ export default function NokolAutocomplete({ label, value, onChange }: { label: s
   const ready = state === "done";
 
   function onKey(event: KeyboardEvent) {
-    if (event.key === "Escape") return setOpen(false);
+    if (event.key === "Escape") {
+      if (open) event.preventDefault(); // di dalam dialog, Escape pertama hanya menutup daftar
+      return setOpen(false);
+    }
     if (event.key === "Tab") return setOpen(false);
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
