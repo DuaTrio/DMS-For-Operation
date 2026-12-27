@@ -1,5 +1,5 @@
 export type Role = "admin" | "operator" | "viewer";
-export interface User { id: number; username: string; full_name: string; role: Role; is_active: boolean; category_ids?: number[] }
+export interface User { id: number; username: string; full_name: string; role: Role; is_active: boolean; has_history?: boolean }
 export interface Category { id: number; code: string; name: string; keywords: string[]; is_active: boolean }
 export interface Paged<T> { items: T[]; page: number; size: number; total: number }
 export interface Company { id: number; name: string; nokol: string[] }

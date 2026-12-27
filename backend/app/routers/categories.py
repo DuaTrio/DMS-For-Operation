@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import record
 from ..deps import current_user, get_db, require_roles
-from ..models import Category, User, UserCategoryAccess
+from ..models import Category, User
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
@@ -39,9 +39,7 @@ class CategoryPatch(BaseModel):
 def list_categories(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
     q = select(Category).order_by(Category.code)
     if user.role != "admin":
-        # Operator dan Viewer hanya melihat kategori yang diizinkan dan masih aktif.
-        allowed = select(UserCategoryAccess.category_id).where(UserCategoryAccess.user_id == user.id)
-        q = q.where(Category.is_active.is_(True), Category.id.in_(allowed))
+        q = q.where(Category.is_active.is_(True))
     return [category_out(c) for c in db.scalars(q)]
 
 

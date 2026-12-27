@@ -1,98 +1,146 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import ActionMenu from "../components/ActionMenu";
+import Dialog from "../components/ConfirmDialog";
 import Messages from "../lib/Messages";
+import Pager from "../lib/Pager";
+import { menusFor, ROLES } from "../lib/pages";
 import { useAction } from "../lib/useAction";
-import type { Category, Role, User } from "../types";
+import type { Role, User } from "../types";
+import UserForm from "./UserForm";
 
-const EMPTY = { username: "", full_name: "", password: "", role: "operator" as Role };
+const SIZE = 10;
+const NO_FILTER = { q: "", role: "", status: "" };
+type Modal = { kind: "detail" | "deactivate" | "delete"; user: User } | null;
 
-export default function Users({ me }: { me: User }) {
-  const [users, setUsers] = useState<User[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [form, setForm] = useState(EMPTY);
-  const { error, notice, busy, run } = useAction();
+/** `sub` adalah bagian alamat setelah "users/": "", "new", "{id}/edit", atau "{id}/role". */
+export default function Users({ me, sub }: { me: User; sub: string }) {
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [page, setPage] = useState(1);
+  const [modal, setModal] = useState<Modal>(null);
+  const [saved, setSaved] = useState("");
+  const { error, notice, run } = useAction();
 
-  const load = async () => {
-    const [u, c] = await Promise.all([api<User[]>("/users"), api<Category[]>("/categories")]);
-    setUsers(u);
-    setCategories(c);
-  };
-  useEffect(() => { run(load); }, []);
+  const load = useCallback(async () => setUsers(await api<User[]>("/users")), []);
+  useEffect(() => { run(load); }, [load]);
+  useEffect(() => { if (sub) setSaved(""); }, [sub]);
 
-  const change = (action: () => Promise<unknown>, message: string) => run(async () => {
-    try { await action(); } finally { await load(); }
-    return message;
-  });
-
-  function create(event: FormEvent) {
-    event.preventDefault();
+  const change = (action: () => Promise<unknown>, message: string) => {
+    setSaved("");
     run(async () => {
-      await api("/users", { json: form });
-      setForm(EMPTY);
-      await load();
-      return "Pengguna ditambahkan.";
+      try { await action(); } finally { await load(); }
+      return message;
     });
+  };
+
+  if (sub) {
+    const [id, mode] = sub.split("/");
+    const user = users?.find((u) => String(u.id) === id);
+    if (sub !== "new" && !user) {
+      return <><Messages error={error} notice="" /><p>{users ? "Pengguna tidak ditemukan." : "Memuat…"} <a href="#/users">Kembali</a></p></>;
+    }
+    return <UserForm key={sub} user={user} self={user?.id === me.id} focusRole={mode === "role"} onSaved={async (message) => {
+      await load().catch(() => undefined);
+      setFilter(NO_FILTER);
+      setPage(1);
+      location.hash = "#/users";
+      setSaved(message);
+    }} />;
   }
 
-  function toggle(user: User, id: number) {
-    const ids = user.category_ids ?? [];
-    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-    change(() => api(`/users/${user.id}/categories`, { method: "PUT", json: { category_ids: next } }), `Akses ${user.username} disimpan.`);
-  }
-
-  const update = (user: User, json: object) =>
-    change(() => api(`/users/${user.id}`, { method: "PATCH", json }), `Pengguna ${user.username} disimpan.`);
+  const all = users ?? [];
+  const term = filter.q.trim().toLowerCase();
+  const found = all.filter((u) => (!term || `${u.username} ${u.full_name}`.toLowerCase().includes(term))
+    && (!filter.role || u.role === filter.role)
+    && (!filter.status || u.is_active === (filter.status === "active")));
+  const current = Math.min(page, Math.max(1, Math.ceil(found.length / SIZE)));
+  const pick = (key: keyof typeof NO_FILTER, value: string) => { setFilter({ ...filter, [key]: value }); setPage(1); };
+  const count = (role: Role) => all.filter((u) => u.role === role).length;
+  const access = (u: User) => (u.role === "admin" ? "Semua menu" : menusFor(u.role).join(", "));
+  const patch = (u: User, is_active: boolean, message: string) =>
+    change(() => api(`/users/${u.id}`, { method: "PATCH", json: { is_active } }), message);
 
   return (
     <>
-      <Messages error={error} notice={notice} />
-      <form className="card row" onSubmit={create}>
-        <label className="field">Username<input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="off" required /></label>
-        <label className="field">Nama lengkap<input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required /></label>
-        <label className="field">Password (min. 8 karakter: huruf kapital, huruf kecil, angka, simbol)<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" minLength={8} required /></label>
-        <label className="field">Role
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
-            <option value="admin">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option>
-          </select>
-        </label>
-        <button className="primary" disabled={busy} style={{ alignSelf: "end" }}>Tambah pengguna</button>
-      </form>
-      <div className="card wrap">
-        <table>
-          <thead><tr><th>Pengguna</th><th>Role</th><th>Kategori yang diizinkan</th><th>Status</th></tr></thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.full_name}<div className="mute">{u.username}</div></td>
-                <td>
-                  <select aria-label={`Role ${u.username}`} value={u.role} disabled={busy || u.id === me.id} onChange={(e) => {
-                    const role = e.target.value;
-                    if (confirm(`Ubah role ${u.username} menjadi ${role}? Hak aksesnya langsung berubah.`)) update(u, { role });
-                  }}>
-                    <option value="admin">Administrator</option><option value="operator">Operator</option><option value="viewer">Viewer</option>
-                  </select>
-                </td>
-                <td>
-                  {u.role === "admin" ? <span className="mute">Semua kategori</span> : (
-                    <div className="row">
-                      {categories.map((c) => (
-                        <label key={c.id}><input type="checkbox" checked={u.category_ids?.includes(c.id) ?? false} disabled={busy} onChange={() => toggle(u, c.id)} /> {c.code}</label>
-                      ))}
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <div className="row">
-                    <span className={`badge ${u.is_active ? "ok" : "idle"}`}>{u.is_active ? "Aktif" : "Nonaktif"}</span>
-                    {u.id !== me.id && <button disabled={busy} onClick={() => (!u.is_active || confirm(`Nonaktifkan ${u.username}? Pengguna ini tidak bisa login sampai diaktifkan lagi.`))
-                      && update(u, { is_active: !u.is_active })}>{u.is_active ? "Nonaktifkan" : "Aktifkan"}</button>}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="pagehead">
+        <div><h2>Manajemen Pengguna</h2><p>Kelola akun, role, dan hak akses pengguna MODA.</p></div>
+        <a className="btn primary" href="#/users/new">+ Tambah Pengguna</a>
       </div>
+      <Messages error={error} notice={notice || saved} />
+      <div className="card stats">
+        {[["Total pengguna", all.length], ["Administrator", count("admin")], ["Operator", count("operator")],
+          ["Viewer", count("viewer")], ["Nonaktif", all.filter((u) => !u.is_active).length]].map(([title, value]) => (
+          <div key={title}><span className="mute">{title}</span><b>{value}</b></div>
+        ))}
+      </div>
+      <div className="card">
+        <div className="row" role="search">
+          <input type="search" className="grow" aria-label="Cari NPP atau nama" placeholder="Cari NPP atau nama lengkap"
+            value={filter.q} onChange={(e) => pick("q", e.target.value)} />
+          <select aria-label="Filter role" value={filter.role} onChange={(e) => pick("role", e.target.value)}>
+            <option value="">Semua role</option>
+            {(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r].label}</option>)}
+          </select>
+          <select aria-label="Filter status" value={filter.status} onChange={(e) => pick("status", e.target.value)}>
+            <option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option>
+          </select>
+          <button type="button" onClick={() => { setFilter(NO_FILTER); setPage(1); }}>Reset</button>
+        </div>
+        <div className="wrap">
+          <table className="users">
+            <thead><tr><th>Pengguna</th><th>Role</th><th className="act">Aksi</th></tr></thead>
+            <tbody>
+              {found.slice((current - 1) * SIZE, current * SIZE).map((u) => (
+                <tr key={u.id}>
+                  <td><b>{u.full_name}</b><div className="mute">{u.username}</div></td>
+                  <td><span className={`badge role-${u.role}`}>{ROLES[u.role].label}</span></td>
+                  <td className="act">
+                    <ActionMenu label={`Aksi untuk ${u.full_name}`} actions={[
+                      { label: "Lihat detail", run: () => setModal({ kind: "detail", user: u }) },
+                      { label: "Edit pengguna", run: () => { location.hash = `#/users/${u.id}/edit`; } },
+                      { label: "Ubah role", disabled: u.id === me.id, run: () => { location.hash = `#/users/${u.id}/role`; } },
+                      {
+                        label: u.is_active ? "Nonaktifkan pengguna" : "Aktifkan pengguna", danger: u.is_active, disabled: u.id === me.id,
+                        run: () => (u.is_active ? setModal({ kind: "deactivate", user: u }) : patch(u, true, `${u.full_name} diaktifkan.`)),
+                      },
+                      { label: "Hapus pengguna", danger: true, disabled: u.id === me.id, run: () => setModal({ kind: "delete", user: u }) },
+                    ]} />
+                  </td>
+                </tr>
+              ))}
+              {users && !found.length && <tr><td colSpan={3}>Tidak ada pengguna yang cocok. Ubah atau reset filter.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="mute">{found.length} pengguna</p>
+        <Pager page={current} size={SIZE} total={found.length} onPage={setPage} />
+      </div>
+
+      {modal?.kind === "detail" && (
+        <Dialog title={modal.user.full_name} onClose={() => setModal(null)}>
+          <dl>
+            <dt>NPP</dt><dd>{modal.user.username}</dd>
+            <dt>Role</dt><dd>{ROLES[modal.user.role].label}</dd>
+            <dt>Hak akses</dt><dd>{access(modal.user)}</dd>
+            <dt>Status</dt><dd>{modal.user.is_active ? "Aktif" : "Nonaktif"}</dd>
+          </dl>
+        </Dialog>
+      )}
+      {modal?.kind === "deactivate" && (
+        <Dialog title={`Nonaktifkan ${modal.user.full_name}?`} confirmLabel="Nonaktifkan" onClose={() => setModal(null)}
+          onConfirm={() => patch(modal.user, false, `${modal.user.full_name} dinonaktifkan.`)}>
+          <p>Pengguna ini langsung keluar dari aplikasi dan tidak bisa login sampai diaktifkan lagi.</p>
+        </Dialog>
+      )}
+      {modal?.kind === "delete" && (
+        <Dialog title={`Hapus ${modal.user.full_name}?`} confirmLabel="Hapus" delay={5} onClose={() => setModal(null)}
+          onConfirm={() => change(() => api(`/users/${modal.user.id}`, { method: "DELETE" }), `${modal.user.full_name} dihapus.`)}>
+          <p>{modal.user.has_history
+            ? "Akun hilang dari daftar dan tidak bisa login lagi. Namanya tetap tercatat pada dokumen dan audit log."
+            : "Akun ini belum pernah dipakai, jadi akan dihapus total."} Tindakan ini tidak bisa dibatalkan.</p>
+        </Dialog>
+      )}
     </>
   );
 }

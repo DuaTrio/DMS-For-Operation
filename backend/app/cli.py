@@ -1,7 +1,8 @@
-"""Perintah administrasi. Contoh: python -m app.cli create-admin --username admin"""
+"""Perintah administrasi. Contoh: python -m app.cli create-admin --username 0000"""
 
 import argparse
 import getpass
+import re
 import logging
 import sys
 import threading
@@ -42,7 +43,10 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return 0
 
-    username = args.username.strip().lower()
+    username = args.username.strip()
+    if not re.fullmatch(r"[0-9]{3,64}", username):
+        print("NPP harus angka, minimal 3 digit.")
+        return 1
     password = getpass.getpass("Password: ")
     if getpass.getpass("Ulangi password: ") != password:
         print("Password tidak sama.", file=sys.stderr)

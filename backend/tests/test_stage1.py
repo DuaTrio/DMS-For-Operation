@@ -76,21 +76,11 @@ def test_category_code_rejects_illegal_characters(admin):
     assert r.status_code == 422
 
 
-def test_operator_sees_only_granted_categories(app, admin, operator):
-    assert [c["code"] for c in operator.get("/api/categories").json()] == []
-    r = admin.put(
-        f"/api/users/{user_id(app, 'operator')}/categories",
-        json={"category_ids": [category_id(app, "SETORAN")]},
-    )
-    assert r.status_code == 200
-    assert [c["code"] for c in operator.get("/api/categories").json()] == ["SETORAN"]
-
-
-def test_deactivated_category_hidden_from_operator(app, admin):
-    op = login_client(app, "operator")
-    admin.put(f"/api/users/{user_id(app, 'operator')}/categories", json={"category_ids": [category_id(app, "BUREKOL")]})
+def test_every_role_sees_all_active_categories(app, admin, operator, viewer):
+    for client in (operator, viewer):
+        assert [c["code"] for c in client.get("/api/categories").json()] == ["BUREKOL", "SETORAN"]
     admin.patch(f"/api/categories/{category_id(app, 'BUREKOL')}", json={"is_active": False})
-    assert op.get("/api/categories").json() == []
+    assert [c["code"] for c in operator.get("/api/categories").json()] == ["SETORAN"]
     assert any(c["code"] == "BUREKOL" for c in admin.get("/api/categories").json())
 
 
@@ -101,22 +91,22 @@ def test_cannot_remove_last_active_admin(app, admin):
 
 def test_last_admin_protected_even_from_other_admin(app, admin):
     # Buat admin kedua, lalu nonaktifkan admin pertama (oleh admin kedua) -> sah.
-    admin.post("/api/users", json={"username": "admin2", "full_name": "Admin Dua", "password": PASSWORD, "role": "admin"})
-    admin2 = login_client(app, "admin2")
+    admin.post("/api/users", json={"username": "20001", "full_name": "Admin Dua", "password": PASSWORD, "role": "admin"})
+    admin2 = login_client(app, "20001")
     assert admin2.patch(f"/api/users/{user_id(app, 'admin')}", json={"is_active": False}).status_code == 200
     # Sekarang admin2 adalah satu-satunya admin aktif; ia tidak bisa menonaktifkan dirinya.
-    assert admin2.patch(f"/api/users/{user_id(app, 'admin2')}", json={"is_active": False}).status_code == 400
+    assert admin2.patch(f"/api/users/{user_id(app, '20001')}", json={"is_active": False}).status_code == 400
 
 
 def test_password_policy_enforced_on_user_creation(admin):
-    r = admin.post("/api/users", json={"username": "baru", "full_name": "Baru", "password": "pendek", "role": "viewer"})
+    r = admin.post("/api/users", json={"username": "20002", "full_name": "Baru", "password": "pendek", "role": "viewer"})
     assert r.status_code == 422
 
 
 def test_password_not_stored_in_plaintext(app, admin):
-    admin.post("/api/users", json={"username": "baru", "full_name": "Baru", "password": "Kata-sandi-panjang-1", "role": "viewer"})
+    admin.post("/api/users", json={"username": "20002", "full_name": "Baru", "password": "Kata-sandi-panjang-1", "role": "viewer"})
     with app.state.SessionLocal() as db:
-        u = db.scalar(select(User).where(User.username == "baru"))
+        u = db.scalar(select(User).where(User.username == "20002"))
         assert u.password_hash.startswith("$argon2id$")
         assert "Kata-sandi-panjang-1" not in u.password_hash
 
@@ -166,10 +156,11 @@ def test_one_company_can_have_many_nokol(admin):
     assert companies[0]["nokol"] == ["111111", "222222"]
 
 
-def test_operator_can_read_master_but_not_write(admin, operator):
+def test_viewer_cannot_write_master_but_operator_can(admin, operator, viewer):
     cid = _company(admin)
     assert operator.get("/api/master/companies").status_code == 200
-    assert operator.post("/api/master/nokol", json={"nokol": "333333", "company_id": cid}).status_code == 403
+    assert viewer.post("/api/master/nokol", json={"nokol": "333333", "company_id": cid}).status_code == 403
+    assert operator.post("/api/master/nokol", json={"nokol": "333333", "company_id": cid}).status_code == 201
 
 
 def test_nokol_search_by_prefix_returns_company(admin):
@@ -233,14 +224,24 @@ def test_sensitive_actions_are_audited(app, admin):
 
 
 def test_audit_log_does_not_contain_passwords(app, admin):
-    admin.post("/api/users", json={"username": "rahasia", "full_name": "R", "password": "Kata-sandi-rahasia-9", "role": "viewer"})
+    admin.post("/api/users", json={"username": "20003", "full_name": "R", "password": "Kata-sandi-rahasia-9", "role": "viewer"})
     with app.state.SessionLocal() as db:
         blob = " ".join(str(row.detail) for row in db.scalars(select(AuditLog)))
     assert "Kata-sandi-rahasia-9" not in blob
 
 
-def test_user_list_includes_category_access(app, admin):
-    cid = category_id(app, "SETORAN")
-    admin.put(f"/api/users/{user_id(app, 'operator')}/categories", json={"category_ids": [cid]})
-    listed = {u["username"]: u["category_ids"] for u in admin.get("/api/users").json()}
-    assert listed["operator"] == [cid] and listed["viewer"] == []
+def test_delete_user_keeps_history(app, admin):
+    def add(npp):
+        return admin.post("/api/users", json={"username": npp, "full_name": npp, "password": PASSWORD, "role": "viewer"})
+
+    assert add("abc").status_code == 422
+    unused, used = add("30001").json()["id"], add("30002").json()["id"]
+    login_client(app, "30002")
+    assert admin.delete(f"/api/users/{unused}").status_code == 200
+    assert admin.delete(f"/api/users/{used}").status_code == 200
+    with app.state.SessionLocal() as db:
+        assert db.get(User, unused) is None and db.get(User, used).deleted_at is not None
+    assert not {unused, used} & {u["id"] for u in admin.get("/api/users").json()}
+    assert admin.delete(f"/api/users/{used}").status_code == 404
+    assert admin.delete(f"/api/users/{user_id(app, 'admin')}").status_code == 400
+    assert add("30002").status_code == 201

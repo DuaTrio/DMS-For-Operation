@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipe Manajemen Pengguna · MODA</title>
+<style>
+:root{--teal:#006880;--teal2:#085078;--navy:#082028;--orange:#f05820;--orange-ink:#b44a0c;--bg:#f3f5f6;--line:#dde3e5;--ink:#082028;--mute:#5d6f75}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+aside{background:linear-gradient(175deg,var(--navy),var(--teal2));color:#fff;padding:18px 12px}
+aside img{display:block;width:150px;max-width:100%;margin:0 8px}
+aside span.sub{display:block;font-size:11px;letter-spacing:.08em;color:#b9d3da;margin:2px 0 22px 12px}
+nav a{display:block;color:#d5e6e9;padding:9px 12px;border-radius:6px;border-left:3px solid transparent}
+nav a.on{background:#ffffff1f;color:#fff;border-left-color:var(--orange)}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.proto{font-size:12px;color:var(--orange-ink);font-weight:600}
+main{padding:20px 24px;max-width:1100px}
+h2{margin:0;font-size:20px;color:var(--teal)}
+h3{margin:0;font-size:14px}
+.mute{color:var(--mute);font-size:12px}
+input,select,button,.btn{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-height:36px}
+button,.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.primary,.btn.primary{background:var(--orange-ink);border-color:var(--orange-ink);color:#fff;font-weight:600}
+button.danger{background:#96201f;border-color:#96201f;color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.head p{margin:2px 0 0;color:var(--mute)}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px}
+.stats{display:flex;flex-wrap:wrap;margin-bottom:12px}
+.stats div{flex:1;min-width:120px;padding:10px 16px;border-right:1px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-bottom:1px solid var(--line)}
+.filters input{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:600;white-space:nowrap}
+tbody tr:hover{background:#0068800a}
+td b{display:block;font-weight:600}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap}
+.r-admin{background:#00688018;color:var(--teal)}.r-operator{background:#f0582018;color:var(--orange-ink)}.r-viewer{background:#e8edee;color:#44575d}
+.status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:#1c8a3d}
+.status.off{color:var(--mute)}.status.off::before{background:#9aa8ac}
+.more{border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:11px;color:var(--mute);margin-left:6px;cursor:help}
+.act{width:56px;text-align:right}
+.dots{width:36px;padding:0;border-color:transparent;font-size:18px}
+.dots:hover,.dots[aria-expanded=true]{border-color:var(--line);background:var(--bg)}
+.menu{position:fixed;z-index:10;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0820281f;padding:4px;min-width:200px}
+.menu button{width:100%;justify-content:flex-start;border:0}
+.menu button:hover,.menu button:focus-visible{background:#00688014}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu .warn{color:#96201f}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.back{display:inline-block;margin-bottom:8px;color:var(--teal);font-size:13px}
+form.sheet{max-width:760px}
+fieldset{border:0;margin:0;padding:18px 20px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}
+fieldset>div:first-child p{margin:4px 0 0}
+.fields{display:flex;flex-direction:column;gap:12px;min-width:0}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+label.field input{font-weight:400;font-size:14px}
+input[aria-invalid=true]{border-color:#96201f}
+.err{color:#96201f;font-size:12px;font-weight:400}
+.pw{display:flex;gap:6px}.pw input{flex:1;min-width:0}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute)}
+.rules li::before{content:"○ "}.rules li.ok{color:#12602a}.rules li.ok::before{content:"✓ "}
+.choices{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.choices label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.choices label:last-child{border-bottom:0}
+.choices label:has(:checked){background:#00688012;box-shadow:inset 3px 0 var(--teal)}
+.choices input{min-height:0;margin:3px 0 0;accent-color:var(--teal)}
+.choices b{display:block}
+.menus{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.menus i{font-style:normal;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:#fff}
+.note{padding:10px 12px;border-radius:6px;background:#e6f2f4;color:var(--teal);font-size:13px}
+.note.bad{background:#fde2e2;color:#96201f}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--navy);color:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 8px 24px #0820283d;z-index:20}
+dialog{border:1px solid var(--line);border-radius:10px;padding:20px;width:min(440px,calc(100vw - 32px));color:var(--ink)}
+dialog::backdrop{background:#08202866}
+dialog dl{display:grid;grid-template-columns:110px 1fr;gap:8px;margin:14px 0}dialog dt{color:var(--mute)}dialog dd{margin:0}
+dialog .foot{padding:0;margin-top:16px}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  aside{padding:10px 12px}aside span.sub{display:none}aside nav{display:flex;flex-wrap:wrap}
+  fieldset{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xNiAtMTYgNDcxIDEzMiIgd2lkdGg9IjE4ODQiIGhlaWdodD0iNTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik1PREEgdW50dWsgbGF0YXIgZ2VsYXAiPg0KICA8dGl0bGU+TU9EQSB1bnR1ayBsYXRhciBnZWxhcDwvdGl0bGU+DQogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMCkgc2NhbGUoMSkiPg0KICA8cGF0aCBmaWxsPSIjRkZGRkZGIiBkPSJNMCAwSDI0TDc3IDUzTDYwIDcwTDI0IDM0VjEwMEgwWiIvPg0KICA8cGF0aCBmaWxsPSIjRkZGRkZGIiBkPSJNMTIwIDBIOTZMNDMgNTNMNjAgNzBMOTYgMzRWMTAwSDEyMFoiLz4NCiAgPHBhdGggZmlsbD0iI0YwNTgyMCIgZD0iTTYwIDM2TDc3IDUzTDYwIDcwTDQzIDUzWiIvPg0KICA8L2c+DQogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE1MCAxOCkgc2NhbGUoMC42NCkiPg0KICA8cGF0aCBmaWxsPSIjRkZGRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAgMCkiIGQ9Ik0wIDEwMFYwSDIyTDU0IDQ0TDg2IDBIMTA4VjEwMEg4OFYzMkw1NCA3OEwyMCAzMlYxMDBaIi8+DQogIDxwYXRoIGZpbGw9IiNGRkZGRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIzIDApIiBkPSJNNTIgLTFDODAuNyAtMSAxMDQgMjEuOCAxMDQgNTBTODAuNyAxMDEgNTIgMTAxUzAgNzguMiAwIDUwUzIzLjMgLTEgNTIgLTFaIE01MiAxOUMzNC4zIDE5IDIwIDMyLjkgMjAgNTBTMzQuMyA4MSA1MiA4MVM4NCA2Ny4xIDg0IDUwUzY5LjcgMTkgNTIgMTlaIi8+DQogIDxwYXRoIGZpbGw9IiNGRkZGRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjQ0IDApIiBkPSJNMCAwSDQyQzcyIDAgOTQgMjEgOTQgNTBTNzIgMTAwIDQyIDEwMEgwWiBNMjAgMjBWODBINDJDNjEgODAgNzQgNjggNzQgNTBTNjEgMjAgNDIgMjBaIi8+DQogIDxwYXRoIGZpbGw9IiNGRkZGRkYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzQ2IDApIiBkPSJNMCAxMDBMNDEgMEg2NUwxMDYgMTAwSDg0TDc2IDc5SDMwTDIyIDEwMFogTTM4IDYwSDY4TDUzIDIxWiIvPg0KICA8L2c+DQo8L3N2Zz4NCg==" alt="MODA"><span class="sub">DMS SIMPONI DPLK</span>
+    <nav aria-label="Menu (hanya tampilan)"><a>Upload Documents</a><a>Dokumen</a><a>Master NOKOL</a><a>Kategori</a><a class="on">Pengguna</a></nav>
+  </aside>
+  <div>
+    <div class="top"><span class="proto">Prototipe · data contoh, tidak tersimpan</span><span>Administrator <span class="mute">· Administrator</span></span></div>
+    <main id="view"></main>
+  </div>
+</div>
+<dialog id="dialog"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const MENUS = ["Upload Documents", "Dokumen", "Master NOKOL", "Kategori", "Pengguna"];
+// [nama, penjelasan, menu yang bisa dipakai]
+const ROLES = {
+  admin: ["Administrator", "Akses penuh, termasuk mengelola pengguna dan kategori.", MENUS],
+  operator: ["Operator", "Mengunggah dan mengedit.", ["Upload Documents", "Dokumen", "Master NOKOL"]],
+  viewer: ["Viewer", "Hanya melihat, tidak bisa mengubah apa pun.", ["Dokumen"]],
+};
+const PAGE_SIZE = 8;
+const ME = "0000";
+
+const user = (username, name, role, active = true) => ({ username, name, role, active });
+const users = [
+  user("0000", "Administrator", "admin"),
+  user("10231", "Andi Pratama", "operator"),
+  user("10245", "Bunga Lestari", "operator"),
+  user("10302", "Citra Maharani", "viewer"),
+  user("10318", "Dimas Saputra", "operator"),
+  user("10377", "Eka Wulandari", "viewer", false),
+  user("10402", "Fajar Nugroho", "admin"),
+  user("10455", "Gita Ramadhani", "viewer"),
+  user("10489", "Hendra Kurniawan", "operator"),
+  user("10512", "Intan Permata", "viewer"),
+  user("10540", "Joko Susanto", "operator", false),
+];
+users.slice(0, 9).forEach((u) => (u.used = true));
+const filter = { q: "", role: "", status: "" };
+let page = 1;
+
+const view = document.getElementById("view");
+const dialog = document.getElementById("dialog");
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const find = (name) => users.find((u) => u.username === name);
+const roleBadge = (r) => `<span class="badge r-${r}">${ROLES[r][0]}</span>`;
+const statusText = (u) => `<span class="status ${u.active ? "" : "off"}">${u.active ? "Aktif" : "Nonaktif"}</span>`;
+
+const access = (u) => (u.role === "admin" ? "Semua menu" : ROLES[u.role][2].join(", "));
+
+function toast(text) {
+  const box = document.getElementById("toast");
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(box.timer);
+  box.timer = setTimeout(() => (box.hidden = true), 3500);
+}
+
+/* ---------- Daftar ---------- */
+function listPage() {
+  const count = (test) => users.filter(test).length;
+  const stats = [["Total pengguna", users.length], ["Administrator", count((u) => u.role === "admin")],
+    ["Operator", count((u) => u.role === "operator")], ["Viewer", count((u) => u.role === "viewer")],
+    ["Nonaktif", count((u) => !u.active)]];
+  view.innerHTML = `
+    <div class="head">
+      <div><h2>Manajemen Pengguna</h2><p>Kelola akun, role, dan hak akses pengguna MODA.</p></div>
+      <a class="btn primary" href="#/users/new">+ Tambah Pengguna</a>
+    </div>
+    <div class="card stats">${stats.map(([k, v]) => `<div><span class="mute">${k}</span><b>${v}</b></div>`).join("")}</div>
+    <div class="card">
+      <div class="filters" role="search">
+        <input type="search" id="q" aria-label="Cari NPP atau nama" placeholder="Cari NPP atau nama lengkap" value="${esc(filter.q)}">
+        <select id="role" aria-label="Filter role"><option value="">Semua role</option>${Object.entries(ROLES).map(([k, [n]]) => `<option value="${k}" ${filter.role === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <select id="status" aria-label="Filter status"><option value="">Semua status</option><option value="on" ${filter.status === "on" ? "selected" : ""}>Aktif</option><option value="off" ${filter.status === "off" ? "selected" : ""}>Nonaktif</option></select>
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <div id="rows"></div>
+    </div>`;
+  for (const id of ["q", "role", "status"]) view.querySelector("#" + id).addEventListener("input", (e) => { filter[id] = e.target.value; page = 1; rows(); });
+  view.querySelector("#reset").onclick = () => { Object.assign(filter, { q: "", role: "", status: "" }); page = 1; listPage(); };
+  rows();
+}
+
+function rows() {
+  const q = filter.q.trim().toLowerCase();
+  const found = users.filter((u) => (!q || (u.username + " " + u.name).toLowerCase().includes(q))
+    && (!filter.role || u.role === filter.role) && (!filter.status || u.active === (filter.status === "on")));
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  page = Math.min(page, pages);
+  const box = view.querySelector("#rows");
+  if (!found.length) { box.innerHTML = '<div class="empty">Tidak ada pengguna yang cocok. Ubah atau reset filter.</div>'; return; }
+  box.innerHTML = `
+    <table>
+      <thead><tr><th>Pengguna</th><th>Role</th><th class="act">Aksi</th></tr></thead>
+      <tbody>${found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((u) => `
+        <tr><td><b>${esc(u.name)}</b><span class="mute">${esc(u.username)}</span></td><td>${roleBadge(u.role)}</td>
+        <td class="act"><button type="button" class="dots" data-user="${u.username}" aria-haspopup="menu" aria-expanded="false" aria-label="Aksi untuk ${esc(u.name)}">⋮</button></td></tr>`).join("")}
+      </tbody>
+    </table>
+    <div class="pager"><span class="mute">${found.length} pengguna · halaman ${page} dari ${pages}</span>
+      <span><button type="button" id="prev" ${page === 1 ? "disabled" : ""}>Sebelumnya</button> <button type="button" id="next" ${page === pages ? "disabled" : ""}>Berikutnya</button></span></div>`;
+  box.querySelector("#prev").onclick = () => { page--; rows(); };
+  box.querySelector("#next").onclick = () => { page++; rows(); };
+  box.querySelectorAll(".dots").forEach((b) => (b.onclick = () => openMenu(b)));
+}
+
+/* ---------- Menu aksi ---------- */
+let menu = null;
+function closeMenu(focus) {
+  if (!menu) return;
+  menu.button.setAttribute("aria-expanded", "false");
+  if (focus) menu.button.focus();
+  menu.box.remove();
+  menu = null;
+}
+function openMenu(button) {
+  const same = menu?.button === button;
+  closeMenu();
+  if (same) return;
+  const u = find(button.dataset.user);
+  const box = document.createElement("div");
+  box.className = "menu";
+  box.setAttribute("role", "menu");
+  box.innerHTML = `<button role="menuitem" data-a="detail">Lihat detail</button>
+    <button role="menuitem" data-a="edit">Edit pengguna</button>
+    <button role="menuitem" data-a="access" ${u.username === ME ? 'disabled title="Tidak bisa untuk akun sendiri"' : ""}>Ubah role</button><hr>
+    <button role="menuitem" data-a="toggle" class="${u.active ? "warn" : ""}" ${u.username === ME ? 'disabled title="Tidak bisa untuk akun sendiri"' : ""}>${u.active ? "Nonaktifkan pengguna" : "Aktifkan pengguna"}</button>
+    <button role="menuitem" data-a="remove" class="warn" ${u.username === ME ? 'disabled title="Tidak bisa untuk akun sendiri"' : ""}>Hapus pengguna</button>`;
+  document.body.append(box);
+  const r = button.getBoundingClientRect();
+  box.style.left = Math.max(8, r.right - box.offsetWidth) + "px";
+  box.style.top = (r.bottom + box.offsetHeight + 8 > innerHeight ? r.top - box.offsetHeight - 4 : r.bottom + 4) + "px";
+  button.setAttribute("aria-expanded", "true");
+  menu = { box, button };
+  box.querySelector("button").focus();
+  box.onkeydown = (e) => {
+    const items = [...box.querySelectorAll("button:not(:disabled)")];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
+    if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeMenu(true); }
+  };
+  box.onclick = (e) => {
+    const action = e.target.closest("button")?.dataset.a;
+    if (!action) return;
+    closeMenu(true);
+    if (action === "detail") detail(u);
+    else if (action === "toggle") toggle(u);
+    else if (action === "remove") remove(u);
+    else location.hash = `#/users/${u.username}/${action}`;
+  };
+}
+addEventListener("pointerdown", (e) => { if (menu && !menu.box.contains(e.target) && e.target !== menu.button) closeMenu(); });
+addEventListener("scroll", () => closeMenu(), true);
+addEventListener("resize", () => closeMenu());
+
+function detail(u) {
+  dialog.innerHTML = `<h3>${esc(u.name)}</h3>
+    <dl><dt>NPP</dt><dd>${esc(u.username)}</dd><dt>Role</dt><dd>${roleBadge(u.role)}</dd>
+    <dt>Hak akses</dt><dd>${access(u)}</dd><dt>Status</dt><dd>${statusText(u)}</dd></dl>
+    <form method="dialog" class="foot"><button>Tutup</button></form>`;
+  dialog.showModal();
+}
+
+function toggle(u) {
+  if (!u.active) { u.active = true; listPage(); toast(`${u.name} diaktifkan.`); return; }
+  dialog.innerHTML = `<h3>Nonaktifkan ${esc(u.name)}?</h3>
+    <p>Pengguna ini langsung keluar dari aplikasi dan tidak bisa login sampai diaktifkan lagi.</p>
+    <form method="dialog" class="foot"><button value="no">Batal</button><button value="yes" class="danger">Nonaktifkan</button></form>`;
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    dialog.onclose = null;
+    if (dialog.returnValue === "yes") { u.active = false; listPage(); toast(`${u.name} dinonaktifkan.`); }
+  };
+  dialog.showModal();
+}
+
+function confirmDanger(title, text, label, done) {
+  dialog.innerHTML = `<h3>${title}</h3><p>${text}</p>
+    <form method="dialog" class="foot"><button value="no">Batal</button><button value="yes" class="danger">${label}</button></form>`;
+  dialog.returnValue = "";
+  dialog.onclose = () => { dialog.onclose = null; if (dialog.returnValue === "yes") done(); };
+  dialog.showModal();
+}
+
+function remove(u) {
+  const text = u.used
+    ? "Akun hilang dari daftar dan tidak bisa login lagi. Namanya tetap tercatat pada dokumen dan audit log."
+    : "Akun ini belum pernah dipakai, jadi akan dihapus total.";
+  confirmDanger(`Hapus ${esc(u.name)}?`, `${text} Tindakan ini tidak bisa dibatalkan.`, "Hapus", () => {
+    users.splice(users.indexOf(u), 1);
+    listPage();
+    toast(`${u.name} dihapus.`);
+  });
+}
+
+/* ---------- Form tambah / ubah ---------- */
+const RULES = [["Minimal 8 karakter", (p) => p.length >= 8], ["Huruf kapital", (p) => /[A-Z]/.test(p)],
+  ["Huruf kecil", (p) => /[a-z]/.test(p)], ["Angka", (p) => /\d/.test(p)], ["Simbol", (p) => /[^A-Za-z0-9]/.test(p)]];
+
+function formPage(u, focusAccess) {
+  const editing = !!u;
+  const self = u?.username === ME;
+  const draft = u ?? { username: "", name: "", role: "operator" };
+  view.innerHTML = `
+    <a class="back" href="#/users">← Kembali ke Manajemen Pengguna</a>
+    <div class="head"><div><h2>${editing ? "Edit Pengguna" : "Tambah Pengguna"}</h2>
+      <p>${editing ? `Ubah data dan role ${esc(u.name)}.` : "Buat akun baru dan tentukan role pengguna."}</p></div></div>
+    <form class="card sheet" novalidate>
+      <fieldset aria-labelledby="s1">
+        <div><h3 id="s1">1. Informasi akun</h3><p class="mute">Dipakai untuk login.</p></div>
+        <div class="fields">
+          <label class="field">NPP<input id="username" autocomplete="off" inputmode="numeric" maxlength="64" value="${esc(draft.username)}" ${editing ? "disabled" : ""}>
+            <span class="mute">${editing ? "NPP tidak bisa diubah." : "Angka saja. Dipakai sebagai nama login."}</span><span class="err" id="e-username"></span></label>
+          <label class="field">Nama lengkap<input id="name" autocomplete="off" maxlength="128" value="${esc(draft.name)}"><span class="err" id="e-name"></span></label>
+          <label class="field">${editing ? "Password baru (kosongkan bila tidak diganti)" : "Password"}
+            <span class="pw"><input id="password" type="password" autocomplete="new-password"><button type="button" id="show" aria-pressed="false">Tampilkan</button></span>
+            <span class="err" id="e-password"></span></label>
+          <ul class="rules">${RULES.map(([t]) => `<li>${t}</li>`).join("")}</ul>
+        </div>
+      </fieldset>
+      <fieldset aria-labelledby="s2">
+        <div><h3 id="s2">2. Role</h3><p class="mute">${self ? "Role akun sendiri tidak bisa diubah." : "Menentukan menu yang bisa dipakai."}</p></div>
+        <div class="choices">${Object.entries(ROLES).map(([k, [n, d]]) => `<label><input type="radio" name="role" value="${k}" ${draft.role === k ? "checked" : ""} ${self ? "disabled" : ""}><span><b>${n}</b><span class="mute">${d}</span><span class="menus">${ROLES[k][2].map((m) => `<i>${m}</i>`).join("")}</span></span></label>`).join("")}</div>
+      </fieldset>
+      <div class="fields" style="padding:0 20px"><div class="note bad" id="fail" role="alert" hidden></div></div>
+      <div class="foot"><a class="btn" href="#/users">Batal</a><button class="primary" id="save">${editing ? "Simpan Perubahan" : "Buat Pengguna"}</button></div>
+    </form>`;
+
+  const form = view.querySelector("form");
+  const el = (id) => view.querySelector("#" + id);
+
+  function sync() {
+    RULES.forEach(([, ok], i) => form.querySelectorAll(".rules li")[i].classList.toggle("ok", ok(el("password").value)));
+  }
+  el("username").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, ""); });
+  form.oninput = sync;
+  el("show").onclick = () => {
+    const hidden = el("password").type === "password";
+    el("password").type = hidden ? "text" : "password";
+    el("show").textContent = hidden ? "Sembunyikan" : "Tampilkan";
+    el("show").setAttribute("aria-pressed", hidden);
+  };
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const username = el("username").value.trim();
+    const name = el("name").value.trim();
+    const password = el("password").value;
+    const problems = {
+      username: !editing && !/^\d{3,64}$/.test(username) ? "Isi NPP, angka saja, minimal 3 digit." : "",
+      name: name ? "" : "Nama lengkap wajib diisi.",
+      password: (!editing || password) && !RULES.every(([, ok]) => ok(password)) ? "Password belum memenuhi semua ketentuan di bawah." : "",
+    };
+    for (const [key, text] of Object.entries(problems)) {
+      el("e-" + key).textContent = text;
+      el(key).setAttribute("aria-invalid", !!text);
+    }
+    el("fail").hidden = true;
+    const first = Object.keys(problems).find((k) => problems[k]);
+    if (first) { el(first).focus(); return; }
+
+    const save = el("save");
+    const label = save.textContent;
+    save.disabled = true;
+    save.textContent = "Menyimpan…";
+    setTimeout(() => { // meniru waktu tunggu server
+      if (!editing && find(username)) {
+        save.disabled = false;
+        save.textContent = label;
+        el("fail").textContent = "NPP sudah dipakai. Isian lain tetap tersimpan di form.";
+        el("fail").hidden = false;
+        el("username").setAttribute("aria-invalid", "true");
+        el("username").focus();
+        return;
+      }
+      const role = form.role.value;
+      const data = { name, role };
+      if (editing) Object.assign(u, data);
+      else users.unshift({ username, active: true, ...data });
+      Object.assign(filter, { q: "", role: "", status: "" });
+      page = 1;
+      location.hash = "#/users";
+      toast(editing ? `Perubahan ${name} disimpan.` : `Pengguna ${name} dibuat.`);
+    }, 700);
+  };
+  sync();
+  if (focusAccess) form.querySelector("[name=role]:checked").focus();
+}
+
+/* ---------- Routing ---------- */
+function route() {
+  closeMenu();
+  const [, , name, action] = location.hash.split("/");
+  if (name === "new") formPage(null);
+  else if (name && find(name)) formPage(find(name), action === "access");
+  else listPage();
+  if (!action) scrollTo(0, 0);
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

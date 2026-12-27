@@ -106,7 +106,7 @@ Agen **tidak** menjalankan perintah ini. Minta pengguna membuka PowerShell sendi
 
 ```powershell
 cd C:\DMS\DMS-For-Operation\backend
-.\.venv\Scripts\python -m app.cli create-admin --username admin
+.\.venv\Scripts\python -m app.cli create-admin --username 0000
 ```
 
 Password diminta dua kali, minimal 8 karakter dengan huruf kapital, huruf kecil, angka, dan simbol. Ketikannya tidak terlihat di layar, itu normal. Pakai password yang **tidak dipakai di akun lain**.
@@ -210,7 +210,7 @@ Membatalkan: `powercfg /change standby-timeout-ac <menit semula>` (nilai pada `p
 | Peran | Bisa |
 |---|---|
 | Administrator | Mengatur kategori, NOKOL, pengguna, dan upload |
-| Operator | Upload pada kategori yang diizinkan |
+| Operator | Upload, dokumen, dan master NOKOL |
 | Viewer | Halaman untuk melihat dokumen belum dibuat |
 
 **Data awal.** Kalau Langkah 6 dilewati, isi **Kategori** dan **Master NOKOL** dulu. Tanpanya semua file berstatus "Perlu klasifikasi".

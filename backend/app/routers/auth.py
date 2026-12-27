@@ -13,7 +13,7 @@ from ..security import hash_token, new_token, verify_dummy, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-GENERIC_FAILURE = "Username atau password salah"
+GENERIC_FAILURE = "NPP atau password salah"
 
 
 class LoginIn(BaseModel):

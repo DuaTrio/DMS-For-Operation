@@ -8,7 +8,7 @@ Di tampilan aplikasi, nama yang dipakai adalah **MODA**.
 
 | Bagian | Keadaan |
 |---|---|
-| Login, peran (Administrator, Operator, Viewer), pembatasan kategori | Selesai |
+| Login, peran (Administrator, Operator, Viewer), manajemen pengguna | Selesai |
 | Kategori, master perusahaan dan NOKOL (termasuk impor CSV) | Selesai |
 | Upload massal (file, folder, ZIP), preview, edit massal, konfirmasi, retry, laporan CSV | Selesai |
 | Halaman Dokumen: cari, filter, unduh | Selesai |
@@ -68,7 +68,7 @@ python -m venv .venv
 Buat akun administrator pertama. Password diminta lewat prompt, minimal 8 karakter dengan huruf kapital, huruf kecil, angka, dan simbol:
 
 ```powershell
-.\.venv\Scripts\python -m app.cli create-admin --username admin
+.\.venv\Scripts\python -m app.cli create-admin --username 0000
 ```
 
 ```powershell

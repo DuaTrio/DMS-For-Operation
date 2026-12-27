@@ -10,19 +10,15 @@ from sqlalchemy.orm import Session
 from ..audit import client_ip, record
 from ..deps import current_user, get_db
 from ..models import (
-    Category, CollectiveNumber, Company, Document, DocumentEvent, User, UserCategoryAccess,
+    Category, CollectiveNumber, Company, Document, DocumentEvent, User,
 )
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-def _visible(query, user: User):
-    """Membatasi ke dokumen tersimpan pada kategori yang diizinkan untuk pengguna."""
-    query = query.where(Document.status == "stored")
-    if user.role != "admin":
-        query = query.where(Document.category_id.in_(
-            select(UserCategoryAccess.category_id).where(UserCategoryAccess.user_id == user.id)))
-    return query
+def _visible(query):
+    """Hanya dokumen yang sudah tersimpan. Semua role boleh melihat semua jenis file."""
+    return query.where(Document.status == "stored")
 
 
 # Kolom yang boleh diurutkan. Nama dari klien tidak pernah masuk ke SQL secara langsung.
@@ -63,7 +59,7 @@ def search(
         .join(Category, Category.id == Document.category_id)
         .join(CollectiveNumber, CollectiveNumber.id == Document.collective_id)
         .join(Company, Company.id == CollectiveNumber.company_id)
-        .join(User, User.id == Document.uploaded_by), user)
+        .join(User, User.id == Document.uploaded_by))
     # Setiap kata harus cocok. Angka dianggap awalan NOKOL (atau tahun), supaya "2" tidak cocok dengan semua tanggal.
     words = q.split()[:8]
     for word in words:
@@ -102,7 +98,7 @@ def search(
 @router.get("/{document_id}/download")
 def download(document_id: str, request: Request, user: User = Depends(current_user),
              db: Session = Depends(get_db)) -> FileResponse:
-    document = db.scalar(_visible(select(Document), user).where(Document.id == document_id))
+    document = db.scalar(_visible(select(Document)).where(Document.id == document_id))
     # 404 (bukan 403) agar keberadaan dokumen kategori lain tidak bocor.
     if document is None:
         raise HTTPException(404, "Dokumen tidak ditemukan")

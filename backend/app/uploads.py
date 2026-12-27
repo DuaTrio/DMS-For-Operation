@@ -15,7 +15,7 @@ from . import naming
 from .classification import classify
 from .config import Settings
 from .models import (
-    Category, CollectiveNumber, Company, Document, UploadBatch, UploadItem, User, UserCategoryAccess,
+    Category, CollectiveNumber, Company, Document, UploadBatch, UploadItem, User,
 )
 from .storage import StorageAdapter
 from .validation import integrity_problem
@@ -24,12 +24,8 @@ from .validation import integrity_problem
 EDITABLE = ("pending_classification", "ready", "duplicate", "failed")
 
 
-def allowed_category_ids(db: Session, user: User) -> set[int]:
-    query = select(Category.id).where(Category.is_active.is_(True))
-    if user.role != "admin":
-        query = query.where(Category.id.in_(
-            select(UserCategoryAccess.category_id).where(UserCategoryAccess.user_id == user.id)))
-    return set(db.scalars(query))
+def active_category_ids(db: Session) -> set[int]:
+    return set(db.scalars(select(Category.id).where(Category.is_active.is_(True))))
 
 
 def _copy_limited(source: BinaryIO, target: BinaryIO, limit: int) -> tuple[int, str] | None:
@@ -134,11 +130,8 @@ def evaluate(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
             UploadItem.seq < item.seq, UploadItem.status.not_in(("invalid", "skipped"))).limit(1))
         if stored or earlier:
             item.status = "duplicate"
-            # Kode dokumen hanya disebut bila pengguna memang berhak melihat kategorinya.
-            if stored and (user.role == "admin" or stored.category_id in allowed_category_ids(db, user)):
+            if stored:
                 item.message = f"Isi sama dengan {stored.doc_code}"
-            elif stored:
-                item.message = "Isi sama dengan dokumen yang sudah tersimpan"
             else:
                 item.message = "Isi sama dengan file lain di batch ini"
             return
@@ -151,9 +144,9 @@ def evaluate(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
         if item.message is None or item.message.startswith("Isi sama"):
             item.message = "Belum lengkap: " + ", ".join(missing)
         return
-    if item.category_id not in allowed_category_ids(db, user):
+    if item.category_id not in active_category_ids(db):
         item.status = "pending_classification"
-        item.message = "Jenis dokumen tidak aktif atau tidak diizinkan untuk Anda"
+        item.message = "Jenis dokumen tidak aktif"
         return
 
     folder, name = free_path(db, storage, settings, item)

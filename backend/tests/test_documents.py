@@ -28,14 +28,11 @@ def test_search_filter_and_download(app, admin, master):  # noqa: F811
     assert count(app, AuditLog, AuditLog.action == "document_downloaded") == 1
 
 
-def test_documents_respect_category_access(app, admin, master):  # noqa: F811
+def test_every_role_sees_all_documents(app, admin, viewer, master):  # noqa: F811
     _store(app, admin, "burekol jan 2026 123456789.csv", "setoran feb 2026 123456789.csv")
-    admin.put(f"/api/users/{user_id(app, 'viewer')}/categories",
-              json={"category_ids": [category_id(app, "SETORAN")]})
-    viewer = login_client(app, "viewer")
-    assert [d["category"] for d in viewer.get("/api/documents").json()["items"]] == ["SETORAN"]
-    hidden = admin.get("/api/documents", params={"category_id": category_id(app, "BUREKOL")}).json()["items"][0]
-    assert viewer.get(f"/api/documents/{hidden['id']}/download").status_code == 404
+    items = viewer.get("/api/documents").json()["items"]
+    assert sorted(d["category"] for d in items) == ["BUREKOL", "SETORAN"]
+    assert viewer.get(f"/api/documents/{items[0]['id']}/download").status_code == 200
 
     from fastapi.testclient import TestClient
     assert TestClient(app).get("/api/documents").status_code == 401

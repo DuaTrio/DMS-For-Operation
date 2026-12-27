@@ -188,8 +188,8 @@ def edit_items(batch_id: str, body: ItemsPatch, request: Request,
     state = request.app.state
     batch = _batch(db, batch_id, user, must_be_open=True)
     owner = _owner(db, batch)
-    if body.category_id is not None and body.category_id not in service.allowed_category_ids(db, owner):
-        raise HTTPException(403, "Jenis dokumen tidak aktif atau tidak diizinkan")
+    if body.category_id is not None and body.category_id not in service.active_category_ids(db):
+        raise HTTPException(403, "Jenis dokumen tidak aktif")
     collective_id = None
     if body.nokol is not None:
         collective_id = db.scalar(select(CollectiveNumber.id).where(CollectiveNumber.nokol == body.nokol.strip()))

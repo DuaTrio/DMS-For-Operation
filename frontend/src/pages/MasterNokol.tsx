@@ -8,7 +8,7 @@ import type { Company, Nokol, Paged, User } from "../types";
 interface ImportResult { created_nokol: number; created_companies: number; skipped_existing: number; errors: { line: number; reason: string }[]; error_count: number }
 
 export default function MasterNokol({ user }: { user: User }) {
-  const admin = user.role === "admin";
+  const canEdit = user.role !== "viewer";
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paged<Nokol> | null>(null);
@@ -62,7 +62,7 @@ export default function MasterNokol({ user }: { user: User }) {
       {rowErrors.length > 0 && (
         <div className="alert error">{rowErrors.slice(0, 20).map((e) => <div key={e.line}>Baris {e.line}: {e.reason}</div>)}</div>
       )}
-      {admin && (
+      {canEdit && (
         <>
           <form className="card row" onSubmit={add}>
             <label className="field">NOKOL<input value={nokol} onChange={(e) => setNokol(e.target.value.trim())} inputMode="numeric" required /></label>

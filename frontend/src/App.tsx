@@ -1,23 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import Mark from "./lib/Mark";
+import { PAGES, ROLES } from "./lib/pages";
 import Categories from "./pages/Categories";
 import Documents from "./pages/Documents";
 import Login from "./pages/Login";
 import MasterNokol from "./pages/MasterNokol";
 import Upload from "./pages/Upload";
 import Users from "./pages/Users";
-import type { Role, User } from "./types";
-
-const PAGES: { path: string; label: string; roles: Role[] }[] = [
-  { path: "upload", label: "Upload Documents", roles: ["admin", "operator"] },
-  { path: "documents", label: "Dokumen", roles: ["admin", "operator", "viewer"] },
-  { path: "nokol", label: "Master NOKOL", roles: ["admin", "operator", "viewer"] },
-  { path: "categories", label: "Kategori", roles: ["admin", "operator", "viewer"] },
-  { path: "users", label: "Pengguna", roles: ["admin"] },
-];
-
-const ROLE_LABEL: Record<Role, string> = { admin: "Administrator", operator: "Operator", viewer: "Viewer" };
+import type { User } from "./types";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -42,8 +33,10 @@ export default function App() {
   // Menyembunyikan menu hanya demi kenyamanan; izin tetap diperiksa di backend.
   const allowed = PAGES.filter((p) => p.roles.includes(user.role));
   // Alamat kosong membuka halaman pertama; alamat lain yang tidak cocok tidak dialihkan diam-diam.
-  const page = route ? allowed.find((p) => p.path === route) : allowed[0];
-  const missing = PAGES.some((p) => p.path === route) ? "Anda tidak punya akses ke halaman ini" : "Halaman tidak ditemukan";
+  // Hanya halaman Pengguna yang punya sub-alamat (users/new, users/{id}/edit).
+  const section = route.startsWith("users/") ? "users" : route;
+  const page = route ? allowed.find((p) => p.path === section) : allowed[0];
+  const missing = PAGES.some((p) => p.path === section) ? "Anda tidak punya akses ke halaman ini" : "Halaman tidak ditemukan";
 
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -62,7 +55,7 @@ export default function App() {
       </aside>
       <div>
         <header>
-          <span>{user.full_name} <span className="mute">· {ROLE_LABEL[user.role]}</span></span>
+          <span>{user.full_name} <span className="mute">· {ROLES[user.role].label}</span></span>
           <button onClick={logout}>Keluar</button>
         </header>
         {!page && (
@@ -72,12 +65,12 @@ export default function App() {
           </main>
         )}
         {page && <main key={page.path} className="page">
-          <h2>{page.label}</h2>
+          {page.path !== "users" && <h2>{page.label}</h2>}
           {page.path === "documents" && <Documents />}
           {page.path === "upload" && <Upload user={user} />}
           {page.path === "nokol" && <MasterNokol user={user} />}
           {page.path === "categories" && <Categories user={user} />}
-          {page.path === "users" && <Users me={user} />}
+          {page.path === "users" && <Users me={user} sub={route.slice("users/".length)} />}
         </main>}
       </div>
     </div>

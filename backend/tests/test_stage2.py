@@ -284,11 +284,10 @@ def test_zip_with_traversal_or_bomb_is_rejected(app, admin, master):
 
 def test_operator_limits_and_batch_ownership(app, admin, master, viewer):
     op = login_client(app, "operator")
-    admin.put(f"/api/users/{user_id(app, 'operator')}/categories",
-              json={"category_ids": [category_id(app, "SETORAN")]})
+    admin.patch(f"/api/categories/{category_id(app, 'BUREKOL')}", json={"is_active": False})
     batch = new_batch(op)
     item = send(op, batch, "BUREKOL_JAN_2026_123456789.csv")
-    assert item["status"] == "pending_classification" and "diizinkan" in item["message"]
+    assert item["status"] == "pending_classification"
     r = op.patch(f"/api/uploads/{batch}/items",
                  json={"item_ids": [item["id"]], "category_id": category_id(app, "BUREKOL")})
     assert r.status_code == 403

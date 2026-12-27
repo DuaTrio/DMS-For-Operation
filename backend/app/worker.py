@@ -12,7 +12,7 @@ from .models import (
     Category, Document, DocumentCounter, DocumentEvent, UploadBatch, UploadItem, User, utcnow,
 )
 from .storage import StorageAdapter, UnsafePathError
-from .uploads import allowed_category_ids, free_path
+from .uploads import active_category_ids, free_path
 
 log = logging.getLogger("dms.worker")
 
@@ -60,8 +60,8 @@ def _next_code(db: Session) -> str:
 def _reserve(db: Session, storage: StorageAdapter, settings: Settings, item: UploadItem, owner: User) -> None:
     """Memesan path unik di database sebelum file disentuh."""
     category = db.get(Category, item.category_id)
-    if category is None or category.id not in allowed_category_ids(db, owner):
-        raise PermanentError("Jenis dokumen tidak aktif atau tidak lagi diizinkan")
+    if category is None or category.id not in active_category_ids(db):
+        raise PermanentError("Jenis dokumen tidak aktif")
     folder, name = free_path(db, storage, settings, item)
     path = f"{folder}/{name}"
     document = Document(

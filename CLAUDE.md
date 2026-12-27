@@ -6,7 +6,7 @@ Aplikasi pusat pengelolaan dokumen perusahaan: klasifikasi otomatis, penamaan ot
 ## Status proyek
 - Tahap saat ini: **tahap 1–2 selesai (backend dan frontend); tahap 3 sebagian (halaman Dokumen) sudah dibangun**. Dokumen desain ada di `docs/01`–`docs/06`, prototype di `prototype/index.html`.
 - Stack yang **disetujui**: React + Vite + TypeScript (frontend, di `frontend/`), Python 3.12 + FastAPI (backend), PostgreSQL (database, belum dipakai; pengembangan memakai SQLite). Antrean job saat ini memakai tabel `upload_items`.
-- **Tahap 1 (backend) selesai:** login dengan Argon2id dan sesi server-side, RBAC (admin/operator/viewer), kategori dinamis, pembatasan kategori per pengguna, master perusahaan dan NOKOL (termasuk impor CSV), dan audit log.
+- **Tahap 1 (backend) selesai:** login dengan Argon2id dan sesi server-side, RBAC (admin/operator/viewer), kategori dinamis, master perusahaan dan NOKOL (termasuk impor CSV), dan audit log.
 - **Tahap 2 (backend) selesai:** bulk upload per file dan ZIP, validasi isi file, klasifikasi dari nama file dan folder, preview, edit massal, konfirmasi, worker, retry, batal, laporan CSV, rename ke storage lokal. Penyimpangan dari desain: `docs/architecture/TAHAP2.md`.
 - **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Halaman Dokumen (cari, filter, unduh) sudah ada; Dashboard dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan.
 - Git repository lokal di branch `main`. File uji di `simulasi/0*/` tidak masuk git; buat ulang dengan `python simulasi/buat_file_uji.py`.
@@ -40,7 +40,7 @@ Skill adalah instruksi, bukan agen otonom. Jangan mengklaim pekerjaan paralel ke
 
 ## Keamanan (wajib)
 - Password: Argon2id. Cookie sesi: `HttpOnly`, `Secure`.
-- RBAC diperiksa di backend untuk setiap endpoint. Peran: Administrator, Operator, Viewer.
+- RBAC diperiksa di backend untuk setiap endpoint. Peran: Administrator (semua), Operator (upload, dokumen, master NOKOL), Viewer (dokumen saja). Semua peran melihat semua kategori; login memakai NPP (angka). Lihat `docs/architecture/HAK_AKSES.md`.
 - Validasi upload, ZIP aman (tanpa `..`/path absolut, batas jumlah dan ukuran), dan cegah path traversal.
 - Aksi penting masuk audit log yang tidak bisa diubah oleh akun aplikasi.
 
@@ -60,7 +60,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Jalankan tes backend (60 tes, lulus):
+Jalankan tes backend (62 tes, lulus):
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
@@ -77,7 +77,7 @@ Worker terpisah (belum dijalankan; set `DMS_EMBEDDED_WORKER=false` pada server):
 
 Membuat administrator pertama (interaktif, meminta password; belum dijalankan):
 ```powershell
-.\.venv\Scripts\python -m app.cli create-admin --username admin
+.\.venv\Scripts\python -m app.cli create-admin --username 0000
 ```
 
 Frontend, dari folder `frontend\` (Node.js 26):

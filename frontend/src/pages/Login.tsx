@@ -41,7 +41,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
         </div>
         <h2>Masuk ke akun Anda</h2>
         {error && <div className="alert error" role="alert">{error}</div>}
-        <label className="field">Username
+        <label className="field">NPP
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus />
         </label>
         <label className="field">Password

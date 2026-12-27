@@ -60,14 +60,14 @@ def list_companies(
 
 
 @router.post("/companies", status_code=201)
-def create_company(body: CompanyIn, admin: User = Depends(require_roles("admin")), db: Session = Depends(get_db)) -> dict:
+def create_company(body: CompanyIn, actor: User = Depends(require_roles("admin", "operator")), db: Session = Depends(get_db)) -> dict:
     name = normalize_company(body.name)
     if db.scalar(select(Company).where(Company.name == name)):
         raise HTTPException(409, "Perusahaan sudah terdaftar")
     c = Company(name=name)
     db.add(c)
     db.flush()
-    record(db, actor_id=admin.id, action="company_created", target=name)
+    record(db, actor_id=actor.id, action="company_created", target=name)
     db.commit()
     return {"id": c.id, "name": c.name, "nokol": []}
 
@@ -101,7 +101,7 @@ def list_nokol(
 def create_nokol(
     body: NokolIn,
     request: Request,
-    admin: User = Depends(require_roles("admin")),
+    actor: User = Depends(require_roles("admin", "operator")),
     db: Session = Depends(get_db),
 ) -> dict:
     settings = request.app.state.settings
@@ -114,7 +114,7 @@ def create_nokol(
     if db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == nokol)):
         raise HTTPException(409, f"NOKOL {nokol} sudah terdaftar")
     db.add(CollectiveNumber(nokol=nokol, company_id=body.company_id))
-    record(db, actor_id=admin.id, action="nokol_created", target=nokol, detail={"company_id": body.company_id}, ip=client_ip(request))
+    record(db, actor_id=actor.id, action="nokol_created", target=nokol, detail={"company_id": body.company_id}, ip=client_ip(request))
     db.commit()
     return {"nokol": nokol, "company_id": body.company_id}
 
@@ -123,7 +123,7 @@ def create_nokol(
 def import_nokol(
     request: Request,
     file: UploadFile,
-    admin: User = Depends(require_roles("admin")),
+    actor: User = Depends(require_roles("admin", "operator")),
     db: Session = Depends(get_db),
 ) -> dict:
     """Impor CSV dengan kolom: nokol,company. Baris yang salah dilaporkan; baris lain tetap diproses."""
@@ -176,7 +176,7 @@ def import_nokol(
 
     record(
         db,
-        actor_id=admin.id,
+        actor_id=actor.id,
         action="nokol_imported",
         target=file.filename,
         detail={"created_nokol": created_nokol, "created_companies": created_companies, "skipped": skipped, "errors": len(errors)},
