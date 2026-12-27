@@ -19,5 +19,5 @@ export interface Batch {
 export interface DocumentRow {
   id: string; doc_code: string; filename: string; original_filename: string; category: string;
   month: number; year: number; nokol: string; company: string; size_bytes: number;
-  uploaded_by: string; uploaded_at: string; category_id: number; label: string;
+  uploaded_by: string; uploaded_by_npp?: string | null; uploaded_at: string; category_id: number; label: string;
 }

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import Icon from "./components/Icon";
+import Shell from "./components/Shell";
+import { Empty } from "./components/ui";
 import Mark from "./lib/Mark";
-import { PAGES, ROLES } from "./lib/pages";
+import { PAGES } from "./lib/pages";
 import Categories from "./pages/Categories";
 import Documents from "./pages/Documents";
 import Login from "./pages/Login";
@@ -13,11 +16,11 @@ import type { User } from "./types";
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
-  const [route, setRoute] = useState(location.hash.slice(2));
+  const [address, setAddress] = useState(location.hash.slice(2));
 
   useEffect(() => {
     api<User>("/auth/me").then(setUser).catch(() => setUser(null)).finally(() => setChecking(false));
-    const onHash = () => setRoute(location.hash.slice(2));
+    const onHash = () => setAddress(location.hash.slice(2));
     const onUnauthorized = () => setUser(null);
     window.addEventListener("hashchange", onHash);
     window.addEventListener("dms:unauthorized", onUnauthorized);
@@ -27,16 +30,18 @@ export default function App() {
     };
   }, []);
 
-  if (checking) return <div className="splash" role="status"><Mark size={96} loop /><span>Memuat…</span></div>;
+  if (checking) return <div className="splash" role="status"><Mark size={72} loop /><span>Memuat…</span></div>;
   if (!user) return <Login onLogin={setUser} />;
 
   // Menyembunyikan menu hanya demi kenyamanan; izin tetap diperiksa di backend.
   const allowed = PAGES.filter((p) => p.roles.includes(user.role));
+  const [route, query = ""] = address.split("?");
   // Alamat kosong membuka halaman pertama; alamat lain yang tidak cocok tidak dialihkan diam-diam.
   // Hanya halaman Pengguna yang punya sub-alamat (users/new, users/{id}/edit).
   const section = route.startsWith("users/") ? "users" : route;
   const page = route ? allowed.find((p) => p.path === section) : allowed[0];
-  const missing = PAGES.some((p) => p.path === section) ? "Anda tidak punya akses ke halaman ini" : "Halaman tidak ditemukan";
+  const denied = PAGES.some((p) => p.path === section);
+  const sub = page?.path === "users" ? route.slice("users/".length) : "";
 
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -44,36 +49,23 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <aside>
-        <h1><img src="/brand/logo_moda_gelap.svg" alt="MODA" /><span>DMS SIMPONI DPLK</span></h1>
-        <nav>
-          {allowed.map((p) => (
-            <a key={p.path} href={`#/${p.path}`} aria-current={p === page ? "page" : undefined}>{p.label}</a>
-          ))}
-        </nav>
-      </aside>
-      <div>
-        <header>
-          <span>{user.full_name} <span className="mute">· {ROLES[user.role].label}</span></span>
-          <button onClick={logout}>Keluar</button>
-        </header>
-        {!page && (
-          <main className="page">
-            <h2>{missing}</h2>
-            <p><a href={`#/${allowed[0].path}`}>Kembali ke {allowed[0].label}</a></p>
-          </main>
-        )}
-        {page && <main key={page.path} className="page">
-          {page.path !== "users" && <h2>{page.label}</h2>}
-          {page.path === "documents" && <Documents />}
-          {page.path === "history" && <Documents history={user.role} />}
-          {page.path === "upload" && <Upload user={user} />}
-          {page.path === "nokol" && <MasterNokol user={user} />}
-          {page.path === "categories" && <Categories user={user} />}
-          {page.path === "users" && <Users me={user} sub={route.slice("users/".length)} />}
-        </main>}
-      </div>
-    </div>
+    <Shell user={user} path={page?.path} onLogout={logout}
+      title={!page ? (denied ? "Tidak punya akses" : "Halaman tidak ditemukan") : sub ? (sub === "new" ? "Tambah Pengguna" : "Edit Pengguna") : page.label}
+      crumb={sub ? <a href="#/users">Pengguna</a> : undefined}
+      action={page?.path === "users" && !sub
+        ? <a className="btn primary" href="#/users/new" aria-label="Tambah Pengguna"><Icon name="plus" /><span>Tambah Pengguna</span></a> : undefined}>
+      {!page && (
+        <section className="panel">
+          <Empty icon={denied ? "stop" : "search"} title={denied ? "Role Anda tidak bisa membuka halaman ini" : "Alamat ini tidak ada"}
+            action={<a className="btn" href={`#/${allowed[0].path}`}>Buka {allowed[0].label}</a>} />
+        </section>
+      )}
+      {page?.path === "documents" && <Documents key={address} nokol={new URLSearchParams(query).get("nokol") ?? ""} />}
+      {page?.path === "history" && <Documents key="history" history={user.role} />}
+      {page?.path === "upload" && <Upload user={user} />}
+      {page?.path === "nokol" && <MasterNokol user={user} />}
+      {page?.path === "categories" && <Categories />}
+      {page?.path === "users" && <Users me={user} sub={sub} />}
+    </Shell>
   );
 }

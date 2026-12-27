@@ -8,7 +8,7 @@ Aplikasi pusat pengelolaan dokumen perusahaan: klasifikasi otomatis, penamaan ot
 - Stack yang **disetujui**: React + Vite + TypeScript (frontend, di `frontend/`), Python 3.12 + FastAPI (backend), PostgreSQL (database, belum dipakai; pengembangan memakai SQLite). Antrean job saat ini memakai tabel `upload_items`.
 - **Tahap 1 (backend) selesai:** login dengan Argon2id dan sesi server-side, RBAC (admin/operator/viewer), kategori dinamis, master perusahaan dan NOKOL (termasuk impor CSV), dan audit log.
 - **Tahap 2 (backend) selesai:** bulk upload per file dan ZIP, validasi isi file, klasifikasi dari nama file dan folder, preview, edit massal, konfirmasi, worker, retry, batal, laporan CSV, rename ke storage lokal. Penyimpangan dari desain: `docs/architecture/TAHAP2.md`.
-- **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Halaman Dokumen (cari, filter, unduh) sudah ada; Dashboard dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan.
+- **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Halaman Dokumen (cari, filter, unduh) sudah ada; Dashboard dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan. Token warna dan ukuran ada di `frontend/src/styles.css`; keputusan UI di `docs/MODA_UI_UX_FINISHER.md`.
 - Git repository lokal di branch `main`. File uji di `simulasi/0*/` tidak masuk git; buat ulang dengan `python simulasi/buat_file_uji.py`.
 
 ## Arsitektur
@@ -60,7 +60,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Jalankan tes backend (63 tes, lulus):
+Jalankan tes backend (65 tes, lulus):
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```

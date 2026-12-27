@@ -1,36 +1,26 @@
-import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { useDismiss } from "../lib/useDismiss";
+import { useFloating } from "../lib/useFloating";
+import Icon, { IconName } from "./Icon";
 
-export interface Action { label: string; run: () => void; danger?: boolean; disabled?: boolean }
+export interface Action { label: string; icon: IconName; run: () => void; danger?: boolean; disabled?: string | false }
 
-/** Tombol titik tiga. Menu diposisikan terhadap layar agar tidak terpotong oleh tabel. */
-export default function ActionMenu({ label, actions }: { label: string; actions: Action[] }) {
+/** Menu tindakan. `disabled` berisi alasan yang tampil sebagai tooltip. */
+export default function ActionMenu({ label, actions, trigger, className = "btn quiet icon sm" }: {
+  label: string; actions: Action[]; trigger?: ReactNode; className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
   useDismiss(root, open, close);
-
-  useLayoutEffect(() => {
-    if (!open || !menu.current || !trigger.current) return;
-    const at = trigger.current.getBoundingClientRect();
-    const box = menu.current;
-    box.style.left = `${Math.max(8, at.right - box.offsetWidth)}px`;
-    box.style.top = `${at.bottom + box.offsetHeight + 8 > window.innerHeight ? at.top - box.offsetHeight - 4 : at.bottom + 4}px`;
-    box.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
-    return () => { window.removeEventListener("resize", close); window.removeEventListener("scroll", close, true); };
-  }, [open]);
+  useFloating(button, menu, open, "right");
+  useEffect(() => { if (open) menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true }); }, [open]);
 
   function onKey(event: KeyboardEvent) {
     if (!open) return;
-    if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); close(); trigger.current?.focus(); }
+    if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); close(); button.current?.focus(); }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
     const items = [...menu.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
@@ -39,15 +29,15 @@ export default function ActionMenu({ label, actions }: { label: string; actions:
   }
 
   return (
-    <div ref={root} onKeyDown={onKey}>
-      <button type="button" ref={trigger} className="dots" aria-haspopup="menu" aria-expanded={open} aria-label={label}
-        onClick={() => setOpen(!open)}>⋮</button>
+    <div className="menu-root" ref={root} onKeyDown={onKey}>
+      <button type="button" ref={button} className={className} aria-haspopup="menu" aria-expanded={open} aria-label={label}
+        onClick={() => setOpen(!open)}>{trigger ?? <Icon name="dots" />}</button>
       {open && (
-        <div className="menu" role="menu" ref={menu}>
+        <div className="pop menu" role="menu" ref={menu}>
           {actions.map((a) => (
-            <button type="button" role="menuitem" key={a.label} disabled={a.disabled} className={a.danger ? "warn" : undefined}
-              title={a.disabled ? "Tidak bisa untuk akun sendiri" : undefined}
-              onClick={() => { close(); trigger.current?.focus(); a.run(); }}>{a.label}</button>
+            <button type="button" role="menuitem" key={a.label} disabled={!!a.disabled} title={a.disabled || undefined}
+              className={a.danger ? "danger" : undefined}
+              onClick={() => { close(); button.current?.focus(); a.run(); }}><Icon name={a.icon} />{a.label}</button>
           ))}
         </div>
       )}

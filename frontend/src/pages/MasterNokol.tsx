@@ -1,5 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import Icon from "../components/Icon";
+import { Clip, Empty, Highlight, Note, TableState } from "../components/ui";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { useAction } from "../lib/useAction";
@@ -11,6 +13,9 @@ export default function MasterNokol({ user }: { user: User }) {
   const canEdit = user.role !== "viewer";
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<"one" | "csv">("one");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Paged<Nokol> | null>(null);
   const [version, setVersion] = useState(0);
   const [nokol, setNokol] = useState("");
@@ -22,8 +27,8 @@ export default function MasterNokol({ user }: { user: User }) {
   useEffect(() => {
     let current = true; // abaikan respons lama bila ketikan sudah berubah
     api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(q)}&page=${page}&size=25`)
-      .then((r) => current && setData(r))
-      .catch(() => current && setData(null));
+      .then((r) => { if (current) { setData(r); setFailed(false); } })
+      .catch(() => { if (current) { setData(null); setFailed(true); } });
     return () => { current = false; };
   }, [q, page, version]);
 
@@ -38,7 +43,7 @@ export default function MasterNokol({ user }: { user: User }) {
       setNokol("");
       setCompany("");
       setVersion((v) => v + 1);
-      return `NOKOL ${nokol} ditambahkan untuk ${name}.`;
+      return `NOKOL ${nokol} ditambahkan untuk ${name}`;
     });
   }
 
@@ -52,46 +57,69 @@ export default function MasterNokol({ user }: { user: User }) {
       const r = await api<ImportResult>("/master/nokol/import", { form });
       setRowErrors(r.errors);
       setVersion((v) => v + 1);
-      return `Impor selesai: ${r.created_nokol} NOKOL dan ${r.created_companies} perusahaan baru, ${r.skipped_existing} sudah ada, ${r.error_count} baris salah.`;
+      return `Impor selesai: ${r.created_nokol} NOKOL dan ${r.created_companies} perusahaan baru, ${r.skipped_existing} sudah ada, ${r.error_count} baris salah`;
     });
   }
+
+  const list = (
+    <section className="panel">
+      <div className="tools"><div className="search"><Icon name="search" />
+        <input className="in" type="search" aria-label="Cari NOKOL atau perusahaan" placeholder="Cari NOKOL atau perusahaan" value={q}
+          onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+      </div></div>
+      <table className="nokols">
+        <thead><tr><th className="c-nokol">NOKOL</th><th>Perusahaan</th><th className="w-link"><span className="sr">Aksi</span></th></tr></thead>
+        <tbody>
+          {!data && <TableState cols={3} failed={failed} onRetry={() => { setFailed(false); setVersion((v) => v + 1); }} />}
+          {data?.items.map((n) => (
+            <tr key={n.nokol} className="row">
+              <td><span className="num clip" title={n.nokol}><Highlight text={n.nokol} term={q.trim()} /></span></td>
+              <td><span className="clip" title={n.company_name}><Highlight text={n.company_name} term={q.trim()} /></span></td>
+              <td className="w-link"><a className="btn quiet sm" href={`#/documents?nokol=${n.nokol}`} aria-label={`Lihat dokumen NOKOL ${n.nokol}`}>Lihat dokumen</a></td>
+            </tr>
+          ))}
+          {data && !data.items.length && <tr><td colSpan={3}><Empty icon="hash" title={q ? "NOKOL tidak ditemukan" : "Belum ada NOKOL"} /></td></tr>}
+        </tbody>
+      </table>
+      {data && <Pager page={page} size={data.size} total={data.total} unit="NOKOL" onPage={setPage} />}
+    </section>
+  );
 
   return (
     <>
       <Messages error={error} notice={notice} />
-      {rowErrors.length > 0 && (
-        <div className="alert error">{rowErrors.slice(0, 20).map((e) => <div key={e.line}>Baris {e.line}: {e.reason}</div>)}</div>
-      )}
-      {canEdit && (
-        <>
-          <form className="card row" onSubmit={add}>
-            <label className="field">NOKOL<input value={nokol} onChange={(e) => setNokol(e.target.value.trim())} inputMode="numeric" required /></label>
-            <label className="field">Nama perusahaan<input value={company} onChange={(e) => setCompany(e.target.value)} required minLength={2} /></label>
-            <button className="primary" disabled={busy} style={{ alignSelf: "end" }}>Tambah NOKOL</button>
-          </form>
-          <form className="card row" onSubmit={importCsv}>
-            <label className="field">Impor CSV (kolom: nokol, company)<input type="file" accept=".csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-            <button disabled={busy || !file} style={{ alignSelf: "end" }}>Impor</button>
-          </form>
-        </>
-      )}
-      <div className="card">
-        <div className="row">
-          <input type="search" aria-label="Cari NOKOL atau perusahaan" placeholder="Cari NOKOL atau perusahaan" value={q}
-            onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-          <span className="mute">{data?.total ?? 0} NOKOL</span>
+      {!canEdit ? list : (
+        <div className="split">
+          {list}
+          <section className="panel form pad">
+            <h2>Tambah NOKOL</h2>
+            <div className="seg" role="tablist">
+              <button type="button" className="tab" role="tab" aria-selected={tab === "one"} onClick={() => setTab("one")}>Satu per satu</button>
+              <button type="button" className="tab" role="tab" aria-selected={tab === "csv"} onClick={() => setTab("csv")}>Impor CSV</button>
+            </div>
+            {tab === "one" ? (
+              <form className="form" onSubmit={add}>
+                <label className="field"><span>NOKOL</span>
+                  <input className="in" value={nokol} onChange={(e) => setNokol(e.target.value.trim())} inputMode="numeric" required /></label>
+                <label className="field"><span>Nama perusahaan</span>
+                  <input className="in" value={company} onChange={(e) => setCompany(e.target.value)} required minLength={2} placeholder="mis. PT SINAR ABADI" /></label>
+                <button className="btn primary" disabled={busy}>Tambah NOKOL</button>
+              </form>
+            ) : (
+              <form className="form" onSubmit={importCsv}>
+                <div className="field"><span>Isi file</span><pre className="sample">{"nokol,company\n100,PT SINAR ABADI\n101,CV KARYA MAKMUR"}</pre></div>
+                <div className="pick">
+                  <Clip text={file?.name ?? "Belum ada file dipilih"} />
+                  <button type="button" className="btn sm" onClick={() => fileInput.current?.click()}>Pilih CSV</button>
+                  <input ref={fileInput} type="file" accept=".csv" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                </div>
+                <button className="btn primary" disabled={busy || !file}>Impor</button>
+                {rowErrors.length > 0 && <Note tone="bad" icon="alert">{rowErrors.slice(0, 20).map((e) => <div key={e.line}>Baris {e.line}: {e.reason}</div>)}</Note>}
+              </form>
+            )}
+          </section>
         </div>
-        <div className="wrap">
-          <table>
-            <thead><tr><th>NOKOL</th><th>Perusahaan</th></tr></thead>
-            <tbody>
-              {data?.items.map((n) => <tr key={n.nokol}><td>{n.nokol}</td><td>{n.company_name}</td></tr>)}
-              {data && !data.items.length && <tr><td colSpan={2}>Tidak ada data.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        {data && <Pager page={page} size={data.size} total={data.total} onPage={setPage} />}
-      </div>
+      )}
     </>
   );
 }

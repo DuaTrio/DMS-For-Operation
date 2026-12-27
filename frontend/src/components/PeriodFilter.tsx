@@ -4,6 +4,8 @@ import {
   ALL_TIME, calendarCells, describe, isoDay, maskInput, monthRange, parseInput, Period, pickDay, preset, PRESETS, toInput,
 } from "../lib/period";
 import { useDismiss } from "../lib/useDismiss";
+import { useFloating } from "../lib/useFloating";
+import Icon from "./Icon";
 
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const YEARS = Array.from({ length: 100 }, (_, i) => 2000 + i);
@@ -16,8 +18,8 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
   useEffect(() => setText(toInput(value)), [value]);
   const invalid = text.length === 10 && !parseInput(text);
   return (
-    <label className="field">{label}
-      <input inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10} value={text} aria-invalid={invalid}
+    <label className="field"><span>{label}</span>
+      <input className="in" inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10} value={text} aria-invalid={invalid}
         onChange={(e) => {
           const next = maskInput(e.target.value);
           setText(next);
@@ -37,13 +39,14 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
   const [options, setOptions] = useState(false);
   const [draft, setDraft] = useState<Range>(ALL_TIME);
   const [view, setView] = useState({ year: 2000, month: 0 });
-  const [offset, setOffset] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const focusDay = useRef("");
   const close = useCallback(() => setOpen(false), []);
   useDismiss(root, open, close);
+  useFloating(trigger, box, open, "right");
 
   const show = (iso: string) => {
     const date = iso ? new Date(`${iso}T00:00`) : new Date();
@@ -58,11 +61,6 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
 
   function toggle() {
     if (open) return setOpen(false);
-    // Popover digeser agar tetap di dalam layar.
-    const left = trigger.current!.getBoundingClientRect().left;
-    const screen = document.documentElement.clientWidth;
-    const width = Math.min(600, screen - 32);
-    setOffset(Math.max(16 - left, Math.min(0, screen - 16 - width - left)));
     setDraft({ from: value.from, to: value.to });
     show(value.from || value.to);
     setTab("range");
@@ -100,32 +98,26 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
   const summary = reversed ? "Tanggal selesai lebih awal dari tanggal mulai" : describe({ from: draft.from, to: end });
 
   return (
-    <div className="period field" ref={root}
+    <div className="period" ref={root}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         if (options) setOptions(false); else dismiss();
       }}>
-      <span>{label}</span>
-      <button type="button" ref={trigger} aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
-        </svg>
-        {describe(value)}<span aria-hidden="true">▾</span>
+      <button type="button" className="btn" ref={trigger} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${describe(value)}`} onClick={toggle}>
+        <Icon name="calendar" />{value.from || value.to ? describe(value) : label}<Icon name="down" />
       </button>
       {open && (
-        <div className="popover" role="dialog" aria-label={label} style={{ left: offset }}>
-          <div className="bar">
-            <div className="tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === "range"} onClick={() => setTab("range")}>Rentang Waktu</button>
-              <button type="button" role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")}>Bulan Tertentu</button>
+        <div className="pop cal" ref={box} role="dialog" aria-label={label}>
+          <div className="hd">
+            <div className="seg" role="tablist">
+              <button type="button" className="tab" role="tab" aria-selected={tab === "range"} onClick={() => setTab("range")}>Rentang Waktu</button>
+              <button type="button" className="tab" role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")}>Bulan Tertentu</button>
             </div>
-            <button type="button" className="more-options" aria-label="Opsi lanjutan" aria-expanded={options} onClick={() => setOptions(!options)}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h16" /><path d="M9 5v4M15 10v4M8 15v4" />
-              </svg>
+            <button type="button" className="btn quiet icon sm" aria-label="Pilihan cepat" title="Pilihan cepat" aria-expanded={options} onClick={() => setOptions(!options)}>
+              <Icon name="sliders" />
             </button>
             {options && (
-              <div className="presets">
+              <div className="pop menu presets">
                 {PRESETS.map((name) => (
                   <button type="button" key={name} onClick={() => { choose(preset(name)); setTab("range"); setOptions(false); }}>{name}</button>
                 ))}
@@ -134,10 +126,10 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
           </div>
 
           {tab === "range" ? (
-            <div className="body">
+            <div className="bd">
               <div>
-                <div className="calendar-head">
-                  <button type="button" aria-label="Bulan sebelumnya" onClick={() => move(-1)}>‹</button>
+                <div className="nv">
+                  <button type="button" className="btn quiet icon sm" aria-label="Bulan sebelumnya" onClick={() => move(-1)}><Icon name="left" /></button>
                   <span>
                     <select aria-label="Bulan" value={view.month} onChange={(e) => setView({ ...view, month: Number(e.target.value) })}>
                       {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
@@ -146,7 +138,7 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
                       {YEARS.map((y) => <option key={y}>{y}</option>)}
                     </select>
                   </span>
-                  <button type="button" aria-label="Bulan berikutnya" onClick={() => move(1)}>›</button>
+                  <button type="button" className="btn quiet icon sm" aria-label="Bulan berikutnya" onClick={() => move(1)}><Icon name="right" /></button>
                 </div>
                 <div className="days" ref={grid}>
                   {WEEKDAYS.map((d) => <b key={d}>{d}</b>)}
@@ -171,19 +163,19 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
               </div>
             </div>
           ) : (
-            <div className="month-tab">
-              <div className="calendar-head">
-                <button type="button" aria-label="Tahun sebelumnya" onClick={() => move(-12)}>‹</button>
+            <div className="by-month">
+              <div className="nv">
+                <button type="button" className="btn quiet icon sm" aria-label="Tahun sebelumnya" onClick={() => move(-12)}><Icon name="left" /></button>
                 <select aria-label="Tahun" value={view.year} onChange={(e) => setView({ ...view, year: Number(e.target.value) })}>
                   {YEARS.map((y) => <option key={y}>{y}</option>)}
                 </select>
-                <button type="button" aria-label="Tahun berikutnya" onClick={() => move(12)}>›</button>
+                <button type="button" className="btn quiet icon sm" aria-label="Tahun berikutnya" onClick={() => move(12)}><Icon name="right" /></button>
               </div>
               <div className="months">
                 {MONTHS.map((m, i) => {
                   const range = monthRange(view.year, i);
                   return (
-                    <button type="button" key={m} aria-pressed={draft.from === range.from && draft.to === range.to}
+                    <button type="button" className="btn" key={m} aria-pressed={draft.from === range.from && draft.to === range.to}
                       onClick={() => choose(range)}>{m}</button>
                   );
                 })}
@@ -191,12 +183,10 @@ export default function PeriodFilter({ label, value, onChange }: { label: string
             </div>
           )}
 
-          <div className="summary-bar">
-            <div className="picked" role="status"><span className="mute">Rentang terpilih</span><b>{summary}</b></div>
-            <div className="actions">
-              <button type="button" onClick={dismiss}>Batal</button>
-              <button type="button" className="primary" disabled={reversed} onClick={apply}>Terapkan</button>
-            </div>
+          <div className="ft">
+            <b role="status" className={reversed ? "err" : undefined}>{summary}</b>
+            <button type="button" className="btn" onClick={dismiss}>Batal</button>
+            <button type="button" className="btn primary" disabled={reversed} onClick={apply}>Terapkan</button>
           </div>
         </div>
       )}

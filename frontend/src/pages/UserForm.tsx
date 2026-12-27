@@ -1,5 +1,8 @@
 import { FormEvent, useState } from "react";
 import { api, errorText } from "../api";
+import Icon from "../components/Icon";
+import PasswordField from "../components/PasswordField";
+import { Note } from "../components/ui";
 import { menusFor, ROLES } from "../lib/pages";
 import type { Role, User } from "../types";
 
@@ -19,7 +22,6 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
   const [name, setName] = useState(user?.full_name ?? "");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>(user?.role ?? "operator");
-  const [show, setShow] = useState(false);
   const [errors, setErrors] = useState({ npp: "", name: "", password: "" });
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
     const problems = {
       npp: !user && !/^[0-9]{3,64}$/.test(npp) ? "Isi NPP, angka saja, minimal 3 digit." : "",
       name: name.trim() ? "" : "Nama lengkap wajib diisi.",
-      password: (!user || password) && !RULES.every(([, ok]) => ok(password)) ? "Password belum memenuhi semua ketentuan di bawah." : "",
+      password: (!user || password) && !RULES.every(([, ok]) => ok(password)) ? "Password belum memenuhi semua ketentuan." : "",
     };
     setErrors(problems);
     setFailure("");
@@ -44,7 +46,7 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
       } else {
         await api("/users", { json: { username: npp, full_name: name, password, role } });
       }
-      onSaved(user ? `Perubahan ${name.trim()} disimpan.` : `Pengguna ${name.trim()} dibuat.`);
+      onSaved(user ? `Perubahan ${name.trim()} disimpan` : `Pengguna ${name.trim()} dibuat`);
     } catch (e) {
       setFailure(errorText(e)); // isian tetap ada di form
       setBusy(false);
@@ -52,66 +54,52 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
   }
 
   return (
-    <>
-      <a className="back" href="#/users">← Kembali ke Manajemen Pengguna</a>
-      <div className="pagehead">
-        <div>
-          <h2>{user ? "Edit Pengguna" : "Tambah Pengguna"}</h2>
-          <p>{user ? `Ubah data dan role ${user.full_name}.` : "Buat akun baru dan tentukan role pengguna."}</p>
-        </div>
-      </div>
-      <form className="card sheet" onSubmit={submit} noValidate>
-        <fieldset aria-labelledby="section-account">
-          <div><h3 id="section-account">1. Informasi akun</h3><p className="mute">Dipakai untuk login.</p></div>
-          <div className="fields">
-            <label className="field">NPP
-              <input value={npp} disabled={!!user} inputMode="numeric" maxLength={64} autoComplete="off" autoFocus={!user}
+    <form className="panel sheet" onSubmit={submit} noValidate>
+      <section className="sect" aria-labelledby="section-account">
+        <h2 id="section-account">Akun</h2>
+        <div className="form">
+          <div className="two">
+            <label className="field"><span>NPP</span>
+              <input className="in" value={npp} disabled={!!user} inputMode="numeric" maxLength={64} autoComplete="off" autoFocus={!user}
                 aria-invalid={!!errors.npp} onChange={(e) => setNpp(e.target.value.replace(/[^0-9]/g, ""))} />
-              <span className="mute">{user ? "NPP tidak bisa diubah." : "Angka saja. Dipakai sebagai nama login."}</span>
-              {errors.npp && <span className="err">{errors.npp}</span>}
+              {errors.npp ? <span className="err">{errors.npp}</span> : <span className="hint">{user ? "Tidak bisa diubah" : "Dipakai untuk login. Angka saja, minimal 3 digit."}</span>}
             </label>
-            <label className="field">Nama lengkap
-              <input value={name} maxLength={128} autoComplete="off" aria-invalid={!!errors.name} onChange={(e) => setName(e.target.value)} />
+            <label className="field"><span>Nama lengkap</span>
+              <input className="in" value={name} maxLength={128} autoComplete="off" autoFocus={!!user && !focusRole} aria-invalid={!!errors.name} onChange={(e) => setName(e.target.value)} />
               {errors.name && <span className="err">{errors.name}</span>}
             </label>
-            <label className="field">{user ? "Password baru (kosongkan bila tidak diganti)" : "Password"}
-              <span className="pw">
-                <input type={show ? "text" : "password"} value={password} autoComplete="new-password" maxLength={256}
-                  aria-invalid={!!errors.password} onChange={(e) => setPassword(e.target.value)} />
-                <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Sembunyikan" : "Tampilkan"}</button>
-              </span>
-              {errors.password && <span className="err">{errors.password}</span>}
-            </label>
-            <ul className="rules">{RULES.map(([text, ok]) => <li key={text} className={ok(password) ? "ok" : undefined}>{text}</li>)}</ul>
-            {self && password && <p className="mute">Setelah mengganti password sendiri, Anda akan diminta login lagi.</p>}
           </div>
-        </fieldset>
-        <fieldset aria-labelledby="section-role">
           <div>
-            <h3 id="section-role">2. Role</h3>
-            <p className="mute">{self ? "Role akun sendiri tidak bisa diubah." : "Menentukan menu yang bisa dipakai."}</p>
+            <PasswordField label={user ? <>Password baru <span className="opt">kosongkan bila tidak diganti</span></> : "Password"}
+              value={password} onChange={setPassword} autoComplete="new-password" invalid={!!errors.password} />
+            <ul className="rules">{RULES.map(([text, ok]) => {
+              const met = ok(password);
+              return <li key={text} className={met ? "ok" : undefined}><Icon name={met ? "ok" : "minus"} />{text}<span className="sr">{met ? " terpenuhi" : " belum terpenuhi"}</span></li>;
+            })}</ul>
+            {errors.password && <span className="err">{errors.password}</span>}
           </div>
-          <div className="choices">
-            {(Object.keys(ROLES) as Role[]).map((key) => (
-              <label key={key}>
-                <input type="radio" name="role" value={key} checked={role === key} disabled={self}
-                  autoFocus={focusRole && role === key} onChange={() => setRole(key)} />
-                <span>
-                  <b>{ROLES[key].label}</b><span className="mute">{ROLES[key].description}</span>
-                  <span className="menus">{menusFor(key).map((m) => <i key={m}>{m}</i>)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {failure && <div className="alert error" role="alert">{failure}</div>}
-        <div className="foot">
-          <a className="btn" href="#/users">Batal</a>
-          <button className={`primary${busy ? " loading" : ""}`} disabled={busy}>
-            {busy ? "Menyimpan…" : user ? "Simpan Perubahan" : "Buat Pengguna"}
-          </button>
+          {self && password && <Note tone="warn" icon="alert">Setelah mengganti password sendiri, Anda akan diminta login lagi.</Note>}
         </div>
-      </form>
-    </>
+      </section>
+      <section className="sect" aria-labelledby="section-role">
+        <div><h2 id="section-role">Role</h2>{self && <p className="muted">Role akun sendiri tidak bisa diubah.</p>}</div>
+        <div className="roles">
+          {(Object.keys(ROLES) as Role[]).map((key) => (
+            <label key={key}>
+              <input type="radio" name="role" value={key} checked={role === key} disabled={self}
+                autoFocus={focusRole && role === key} onChange={() => setRole(key)} />
+              <span><b>{ROLES[key].label}</b><span className="muted">{menusFor(key).join(", ")}</span></span>
+            </label>
+          ))}
+        </div>
+      </section>
+      {failure && <div className="failure"><Note tone="bad" icon="stop">{failure}</Note></div>}
+      <div className="formfoot">
+        <a className="btn" href="#/users">Batal</a>
+        <button className={`btn primary${busy ? " loading" : ""}`} disabled={busy}>
+          {busy ? "Menyimpan…" : user ? "Simpan Perubahan" : "Buat Pengguna"}
+        </button>
+      </div>
+    </form>
   );
 }

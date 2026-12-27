@@ -1,22 +1,29 @@
 import { DragEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText } from "../api";
-import NokolAutocomplete from "../components/NokolAutocomplete";
-import { clientRef, formatSize, fromDrop, fromFileList, MONTHS, PickedFile, pool } from "../lib/files";
+import Dialog from "../components/ConfirmDialog";
+import Icon, { IconName } from "../components/Icon";
+import { NameValue } from "../components/NameFields";
+import { FolderPath, missingParts, NameDraft, NameLabel } from "../components/NameParts";
+import { Clip, DocIcon, Empty, FileName, Note, Status, Tone } from "../components/ui";
+import UploadEditor from "../components/UploadEditor";
+import { clientRef, formatSize, fromDrop, fromFileList, PickedFile, pool } from "../lib/files";
+import { formatNumber } from "../lib/format";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { useAction } from "../lib/useAction";
 import type { Batch, Category, Item, ItemStatus, Paged, User } from "../types";
 
-const STATUS: Record<ItemStatus, [string, string]> = {
-  ready: ["ok", "Siap"], pending_classification: ["bad", "Nama Belum Sesuai"], duplicate: ["wait", "Duplikat"],
-  invalid: ["bad", "Tidak valid"], queued: ["idle", "Antre"], processing: ["idle", "Diproses"],
-  success: ["ok", "Tersimpan"], failed: ["bad", "Gagal"], skipped: ["idle", "Tidak disertakan"],
+const STATUS: Record<ItemStatus, [Tone, IconName, string]> = {
+  ready: ["ok", "ok", "Siap"], pending_classification: ["bad", "alert", "Nama Belum Sesuai"], duplicate: ["warn", "copy", "Duplikat"],
+  invalid: ["bad", "stop", "Tidak valid"], queued: ["idle", "history", "Antre"], processing: ["idle", "history", "Diproses"],
+  success: ["ok", "ok", "Tersimpan"], failed: ["bad", "stop", "Gagal"], skipped: ["idle", "minus", "Tidak disertakan"],
 };
+const STEPS = ["Pilih file", "Lengkapi nama", "Simpan"];
+const EXAMPLE = { category: "SETORAN", nokol: "92", month: 7, year: 2026, company: "PT KARYA BERSAMA" };
 const EDITABLE: ItemStatus[] = ["pending_classification", "ready", "duplicate", "failed"];
 const SIZE = 50;
-const NO_CHANGE = { category_id: "", month: "", year: "", nokol: "", label: "" };
 const canInclude = (s: ItemStatus) => EDITABLE.includes(s) || s === "skipped";
-const toBody = (f: typeof NO_CHANGE) => {
+const toBody = (f: NameValue) => {
   const body: Record<string, number | string> = {};
   if (f.category_id) body.category_id = Number(f.category_id);
   if (f.month) body.month = Number(f.month);
@@ -34,7 +41,8 @@ export default function Upload({ user }: { user: User }) {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("");
   const [active, setActive] = useState<string | null>(null);
-  const [draft, setDraft] = useState(NO_CHANGE);
+  const [review, setReview] = useState(false); // kembali ke tabel setelah hasil upload tampil
+  const [discarding, setDiscarding] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [unsent, setUnsent] = useState<{ picked: PickedFile; reason: string }[]>([]);
@@ -57,6 +65,7 @@ export default function Upload({ user }: { user: User }) {
     setUnsent([]);
     setPage(1);
     setFilter("");
+    setReview(false);
   }, [storageKey]);
 
   const refresh = useCallback(async (id: string) => {
@@ -65,17 +74,20 @@ export default function Upload({ user }: { user: User }) {
         api<Batch>(`/uploads/${id}`),
         api<Paged<Item>>(`/uploads/${id}/items?page=${page}&size=${SIZE}&status=${filter}`),
       ]);
+      if (summary.status === "cancelled") { forget(); return []; } // dibatalkan dari tab lain
       setBatch(summary);
       setRows(items);
-      openBatch.current = summary.status === "open" ? summary.id : null;
+      openBatch.current = summary.id;
+      return items.items;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) forget();
-      else throw e;
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+      forget();
+      return [];
     }
   }, [page, filter, forget]);
 
   useEffect(() => { api<Category[]>("/categories").then((c) => setCategories(c.filter((x) => x.is_active))).catch(() => undefined); }, []);
-  useEffect(() => { if (batchId) run(() => refresh(batchId)); }, [batchId, refresh]);
+  useEffect(() => { if (batchId) run(async () => { await refresh(batchId); }); }, [batchId, refresh]);
 
   // Selama worker bekerja, ringkasan diperiksa berkala.
   useEffect(() => {
@@ -152,77 +164,56 @@ export default function Upload({ user }: { user: User }) {
       queued += (await api<{ queued: number }>(`/uploads/${batchId}/${path}`, { method: "POST" })).queued;
     }
     setActive(null);
+    setReview(false);
+    setFilter("");
+    setPage(1);
     await refresh(batchId!);
-    return `${queued} file diupload.`;
+    return `${queued} file sedang disimpan`;
   });
 
   const cancel = () => run(async () => {
-    if (batch?.status === "open") await api(`/uploads/${batchId}/cancel`, { method: "POST" });
+    if (batch) await api(`/uploads/${batchId}/cancel`, { method: "POST" });
     forget();
   });
 
-  const patch = (ids: string[], body: object, after: () => void = () => undefined) => run(async () => {
-    const r = await api<{ updated: number; skipped: number }>(`/uploads/${batchId}/items`, {
-      method: "PATCH", json: { item_ids: ids, ...body },
-    });
-    after();
+  const patch = (ids: string[], body: object) =>
+    api<{ updated: number; skipped: number }>(`/uploads/${batchId}/items`, { method: "PATCH", json: { item_ids: ids, ...body } });
+
+  const include = (ids: string[], included: boolean) => run(async () => {
+    setActive(null);
+    if (ids.length) await patch(ids, { excluded: !included });
     await refresh(batchId!);
-    return `${r.updated} file diperbarui${r.skipped ? `, ${r.skipped} tidak bisa diubah` : ""}.`;
+  });
+
+  /** Menyimpan nama, lalu langsung membuka file berikutnya yang namanya belum sesuai. */
+  const save = (item: Item, value: NameValue, alsoIds: string[]) => run(async () => {
+    const { skipped } = await patch([item.id], { ...toBody(value), label: value.label });
+    if (alsoIds.length) await patch(alsoIds, { nokol: value.nokol.trim() });
+    const next = (await refresh(batchId!)).find((i) => i.status === "pending_classification" && i.id !== item.id);
+    setActive(next?.id ?? null);
+    return skipped ? `${item.original_filename} tidak bisa diubah` : alsoIds.length ? `NOKOL dipakai untuk ${alsoIds.length + 1} file` : undefined;
+  });
+
+  const keepDuplicate = (id: string) => run(async () => {
+    await patch([id], { keep_duplicate: true });
+    await refresh(batchId!);
+    return "Duplikat ikut disimpan dengan nama berakhiran nomor";
   });
 
   // Semua file di batch (dalam filter aktif), bukan hanya halaman ini.
-  async function idsWhere(test: (s: ItemStatus) => boolean) {
+  async function idsWhere(test: (i: Item) => boolean, status = filter) {
     const ids: string[] = [];
     for (let p = 1; ; p++) {
-      const r = await api<Paged<Item>>(`/uploads/${batchId}/items?page=${p}&size=200&status=${filter}`);
-      ids.push(...r.items.filter((i) => test(i.status)).map((i) => i.id));
+      const r = await api<Paged<Item>>(`/uploads/${batchId}/items?page=${p}&size=200&status=${status}`);
+      ids.push(...r.items.filter(test).map((i) => i.id));
       if (p * 200 >= r.total) break;
     }
     return ids.slice(0, 5000);
   }
 
-  const includeAll = (included: boolean) => run(async () => {
-    const ids = await idsWhere(canInclude);
-    if (ids.length) await patch(ids, { excluded: !included });
-  });
-
-  function openItem(item: Item) {
-    if (active === item.id) return setActive(null);
-    setActive(item.id);
-    setDraft({
-      category_id: String(item.category_id ?? ""), month: String(item.month ?? new Date().getMonth() + 1),
-      year: String(item.year ?? new Date().getFullYear()),
-      nokol: item.nokol ?? "", label: item.label ?? "",
-    });
-  }
-
-  const fields = (value: typeof NO_CHANGE, change: (v: typeof NO_CHANGE) => void, blank: string) => (
-    <>
-      <label className="field">Jenis file
-        <select value={value.category_id} onChange={(e) => change({ ...value, category_id: e.target.value })}>
-          <option value="">{blank}</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
-        </select>
-      </label>
-      <label className="field">Bulan
-        <select value={value.month} onChange={(e) => change({ ...value, month: e.target.value })}>
-          <option value="">{blank}</option>
-          {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-        </select>
-      </label>
-      <label className="field">Tahun
-        <select value={value.year} onChange={(e) => change({ ...value, year: e.target.value })}>
-          <option value="">{blank}</option>
-          {Array.from({ length: 8 }, (_, i) => year + 2 - i).map((y) => <option key={y}>{y}</option>)}
-        </select>
-      </label>
-      <NokolAutocomplete label="NOKOL" value={value.nokol} onChange={(nokol) => change({ ...value, nokol })} />
-      <label className="field grow">Keterangan (boleh kosong)
-        <input maxLength={60} placeholder="mis. gelombang 2" value={value.label}
-          onChange={(e) => change({ ...value, label: e.target.value })} />
-      </label>
-    </>
-  );
+  const includeAll = (included: boolean) => run(async () => { await include(await idsWhere((i) => canInclude(i.status)), included); });
+  // File lain yang NOKOL-nya kosong, untuk ditawari NOKOL yang sama.
+  const withoutNokol = (except: string) => idsWhere((i) => i.id !== except && !i.nokol, "pending_classification");
 
   async function drop(event: DragEvent) {
     event.preventDefault();
@@ -231,136 +222,177 @@ export default function Upload({ user }: { user: User }) {
   }
 
   const counts = batch?.counts ?? {};
-  const open = batch?.status === "open";
   const working = busy || !!sending || !!batch?.in_progress;
   const finished = (counts.success ?? 0) + (counts.failed ?? 0);
-  const skipped = counts.skipped ?? 0;
-  const year = new Date().getFullYear();
+  const waiting = (counts.pending_classification ?? 0) + (counts.duplicate ?? 0);
+  const sendable = (counts.ready ?? 0) + (counts.failed ?? 0);
+  const view = !batch || !rows ? (batchId || sending ? "loading" : "intake") : batch.in_progress ? "storing" : finished && !review ? "done" : "edit";
+  const step = { intake: 0, loading: sending ? 0 : 1, edit: 1, storing: 2, done: 3 }[view];
+
+  const pickers = (
+    <>
+      <button type="button" className={`btn${view === "intake" ? " primary" : " sm"}`} disabled={!!sending} onClick={() => fileInput.current?.click()}>Pilih file atau ZIP</button>
+      <button type="button" className={`btn${view === "intake" ? "" : " sm"}`} disabled={!!sending} onClick={() => folderInput.current?.click()}>Pilih folder</button>
+    </>
+  );
+  const dropTarget = {
+    onDrop: drop,
+    onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true); },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); },
+  };
+  const progress = (done: number, all: number) => (
+    <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={all} aria-valuenow={done}><i style={{ transform: `scaleX(${all ? done / all : 0})` }} /></div>
+  );
 
   return (
     <>
-      <Messages error={error} notice={notice} />
-      <div className={`drop${over ? " over" : ""}`} onDrop={drop}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }}>
-        <svg className="drop-icon" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path className="arrow" d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" />
-          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
-        <b>{over ? "Lepaskan untuk mengunggah" : "Tarik file, folder, atau ZIP ke sini"}</b>
-        <div className="mute">xlsx, xls, csv, pdf, docx · maksimal 50 MB per file. File belum dipindahkan ke folder final sebelum Anda klik Upload.</div>
-        <div className="row">
-          <button disabled={!!sending} onClick={() => fileInput.current?.click()}>Pilih file atau ZIP</button>
-          <button disabled={!!sending} onClick={() => folderInput.current?.click()}>Pilih folder</button>
-        </div>
-        <input ref={fileInput} type="file" multiple hidden accept=".xlsx,.xls,.csv,.pdf,.docx,.zip"
-          onChange={(e) => { send(fromFileList(e.target.files!)); e.target.value = ""; }} />
-        <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "" }}
-          onChange={(e) => { send(fromFileList(e.target.files!)); e.target.value = ""; }} />
-      </div>
+      <Messages error={active ? "" : error} notice={notice} />
+      <input ref={fileInput} type="file" multiple hidden accept=".xlsx,.xls,.csv,.pdf,.docx,.zip"
+        onChange={(e) => { send(fromFileList(e.target.files!)); e.target.value = ""; }} />
+      <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "" }}
+        onChange={(e) => { send(fromFileList(e.target.files!)); e.target.value = ""; }} />
+
+      <ol className="steps" aria-label="Tahap upload">
+        {STEPS.map((name, i) => (
+          <li key={name} className={i < step ? "done" : undefined} aria-current={i === step ? "step" : undefined}><span className="n">{i + 1}</span><span className="tx">{name}</span></li>
+        ))}
+      </ol>
 
       {sending && (
-        <div className="card" role="status">
-          Mengunggah {sending.done} dari {sending.total}
-          <progress value={sending.done} max={sending.total} />
-        </div>
+        <section className="panel pad form" role="status">
+          <h2>Mengirim file ke server, {formatNumber(sending.done)} dari {formatNumber(sending.total)}</h2>
+          {progress(sending.done, sending.total)}
+          <p className="muted">Jangan menutup halaman ini sampai selesai.</p>
+        </section>
       )}
       {unsent.length > 0 && !sending && (
-        <div className="alert error">
-          <b>{unsent.length} file gagal dikirim.</b>
+        <Note tone="bad" icon="stop">
+          <b>{unsent.length} file gagal dikirim</b>
           {unsent.slice(0, 5).map((u) => <div key={u.picked.path}>{u.picked.path}: {u.reason}</div>)}
-          <button style={{ marginTop: 8 }} onClick={() => send(unsent.map((u) => u.picked))}>Kirim ulang yang gagal</button>
-        </div>
+          {unsent.length > 5 && <div>dan {unsent.length - 5} lainnya</div>}
+          <button className="btn sm" onClick={() => send(unsent.map((u) => u.picked))}>Kirim ulang yang gagal</button>
+        </Note>
       )}
 
-      {batch && rows && (
-        <div className="card">
-          <h3>{batch.status === "cancelled" ? "Batch dibatalkan" : "Upload Preview"} · {batch.total} file</h3>
-          <div className="row">
-            <button aria-pressed={!filter} onClick={() => { setFilter(""); setPage(1); }}>Semua ({batch.total})</button>
-            {(Object.keys(STATUS) as ItemStatus[]).filter((s) => counts[s]).map((s) => (
-              <button key={s} aria-pressed={filter === s} onClick={() => { setFilter(s); setPage(1); }}>
-                <span key={counts[s]} className={`badge pop ${STATUS[s][0]}`}>{counts[s]} {STATUS[s][1]}</span>
-              </button>
+      {view === "loading" && !sending && (
+        <section className="panel">{error
+          ? <Empty icon="alert" title="Data gagal dimuat" action={<button className="btn" onClick={() => run(async () => { await refresh(batchId!); })}>Coba lagi</button>} />
+          : <div className="pad form" role="status" aria-label="Memuat">{[70, 45, 60].map((w) => <div key={w} className="bone" style={{ width: `${w}%` }} />)}</div>}
+        </section>
+      )}
+
+      {view === "intake" && (
+        <section className="panel intake">
+          <div className={`drop${over ? " over" : ""}`} {...dropTarget}>
+            <svg className="stack" viewBox="0 0 104 84" aria-hidden="true" fill="none" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+              <path d="M10 26a3 3 0 0 1 3-3h24l7 8h47a3 3 0 0 1 3 3v43a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#d3e5e8" stroke="#17707f" />
+              <g className="up"><path d="M34 8h28l10 10v40H34z" fill="#fff" stroke="#17707f" /><path d="M62 8v10h10" stroke="#17707f" /><path d="M53 48V28m0 0-7 7m7-7 7 7" stroke="#b54b0e" strokeWidth="2.2" /></g>
+              <path d="M6 46h92l-7 31a4 4 0 0 1-4 3H17a4 4 0 0 1-4-3z" fill="#e8f1f2" stroke="#17707f" />
+            </svg>
+            <h2>{over ? "Lepaskan untuk mengunggah" : "Tarik file, folder, atau ZIP ke sini"}</h2>
+            <div className="btns">{pickers}</div>
+            <p className="muted">xlsx, xls, csv, pdf, docx. Maksimal 50 MB per file.</p>
+          </div>
+          <div className="how">
+            <h2>Contoh penamaan otomatis</h2>
+            <div className="from"><DocIcon filename="a.docx" /><span>setoran_juli_2026_92.docx</span></div>
+            <Icon name="down" />
+            <NameLabel parts={EXAMPLE} brief />
+            <FolderPath parts={EXAMPLE} />
+          </div>
+        </section>
+      )}
+
+      {view === "storing" && batch && (
+        <section className="panel pad form" role="status">
+          <h2>Menyimpan ke folder pusat, {formatNumber(finished)} dari {formatNumber(finished + batch.in_progress)}</h2>
+          {progress(finished, finished + batch.in_progress)}
+          <p className="muted">Halaman ini boleh ditutup. Penyimpanan tetap berjalan di server.</p>
+        </section>
+      )}
+
+      {view === "done" && batch && (
+        <section className="panel">
+          <div className="pad"><h2>{counts.failed ? "Sebagian file gagal disimpan" : "Upload selesai"}</h2></div>
+          <div className="tally">
+            {(["success", "failed", "pending_classification", "duplicate", "invalid", "skipped"] as const).filter((s) => s === "success" || counts[s]).map((s) => (
+              <div key={s}><b>{formatNumber(counts[s] ?? 0)}</b><Status tone={STATUS[s][0]} icon={STATUS[s][1]}>{STATUS[s][2]}</Status></div>
             ))}
           </div>
+          <div className="commit still">
+            <a className="btn quiet" href={`/api/uploads/${batchId}/report.csv`} download><Icon name="download" />Laporan CSV</a>
+            <span className="grow" />
+            {sendable + waiting > 0
+              ? <><button className="btn" disabled={working} onClick={() => setDiscarding(true)}>Upload baru</button>
+                <button className="btn primary" onClick={() => setReview(true)}>Periksa {formatNumber(sendable + waiting)} file tersisa</button></>
+              : <><a className="btn" href="#/history">Buka Riwayat Upload</a><button className="btn primary" disabled={working} onClick={cancel}>Upload baru</button></>}
+          </div>
+        </section>
+      )}
 
-          {!!batch.in_progress && (
-            <div role="status">Memproses, {batch.in_progress} tersisa. Anda boleh menutup halaman ini.
-              <progress value={finished} max={finished + batch.in_progress} />
-            </div>
-          )}
-          {finished > 0 && !batch.in_progress && (
-            <div className="alert info">
-              Laporan: {batch.total} diproses · {counts.success ?? 0} berhasil · {counts.failed ?? 0} gagal ·{" "}
-              {counts.pending_classification ?? 0} perlu klasifikasi · {counts.duplicate ?? 0} duplikat · {formatSize(batch.stored_bytes)} tersimpan
-            </div>
-          )}
-
-          {open && <p className="mute">Klik sebuah file untuk mengisi jenis dan namanya. File yang dicentang ikut diupload.</p>}
-
-          <div className="wrap">
-            <table className="files">
+      {view === "edit" && batch && rows && (
+        <>
+          <div className={`slim${over ? " over" : ""}`} {...dropTarget}><Icon name="upload" /><span>{over ? "Lepaskan untuk menambah" : "Tarik file lain ke sini untuk menambah"}</span>{pickers}</div>
+          <section className="panel">
+            <div className="tools"><div className="tabs" role="group" aria-label="Saring status">
+              <button className="tab" aria-pressed={!filter} onClick={() => { setFilter(""); setPage(1); }}>Semua <b>{formatNumber(batch.total)}</b></button>
+              {(Object.keys(STATUS) as ItemStatus[]).filter((s) => counts[s] || filter === s).map((s) => (
+                <button key={s} className="tab" aria-pressed={filter === s} onClick={() => { setFilter(s); setPage(1); setActive(null); }}>{STATUS[s][2]} <b>{formatNumber(counts[s] ?? 0)}</b></button>
+              ))}
+            </div></div>
+            <table className="up">
               <thead><tr>
-                <th><input type="checkbox" aria-label="Sertakan semua file" disabled={!open || busy}
-                  checked={!skipped} onChange={() => includeAll(!!skipped)} /></th>
-                <th>Nama asli</th><th>Nama File Upload</th>
+                <th className="w-check"><input type="checkbox" aria-label="Sertakan semua file" disabled={busy || !batch.total} checked={batch.total > 0 && !counts.skipped}
+                  ref={(el) => { if (el) el.indeterminate = !!counts.skipped && counts.skipped < batch.total - (counts.invalid ?? 0); }}
+                  onChange={() => includeAll(!!counts.skipped)} /></th>
+                <th className="w-src">File asli</th><th>Nama File Upload</th><th className="w-st">Status</th><th className="w-act"><span className="sr">Aksi</span></th>
               </tr></thead>
               <tbody>
                 {rows.items.map((i) => {
-                  const editable = open && canInclude(i.status);
-                  const shown = editable && active === i.id;
+                  const editable = EDITABLE.includes(i.status), shown = editable && active === i.id;
+                  const [tone, icon, text] = STATUS[i.status];
+                  const why = i.status === "pending_classification" ? (missingParts(i).length ? `Isi ${missingParts(i).join(", ")}` : i.message) : i.status === "skipped" ? null : i.message;
                   return (
                     <Fragment key={i.id}>
-                      <tr className={`${editable ? "pick" : ""}${shown ? " active" : ""}${i.status === "skipped" ? " off" : ""}`}
-                        onClick={() => editable && openItem(i)}>
-                        <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Sertakan ${i.original_filename}`}
-                          checked={i.status !== "skipped" && i.status !== "invalid"} disabled={!editable || busy}
-                          onChange={() => patch([i.id], { excluded: i.status !== "skipped" }, () => setActive(null))} /></td>
-                        <td className="name">
-                          {editable
-                            ? <button className="linklike" aria-expanded={shown} onClick={(e) => { e.stopPropagation(); openItem(i); }}>{i.original_filename}</button>
-                            : i.original_filename}
-                          <div className="mute">{formatSize(i.size_bytes)}</div>
-                        </td>
-                        <td className="name">
-                          {i.proposed_filename ?? "—"}
-                          <div className="mute">{i.target_folder}</div>
-                          {i.status !== "ready" && <span className={`badge ${STATUS[i.status][0]}`}>{STATUS[i.status][1]}</span>}
-                          {i.message && !["skipped", "pending_classification"].includes(i.status) && <div className="mute">{i.message}</div>}
-                        </td>
+                      <tr className={`row${i.status === "skipped" ? " off" : ""}${shown ? " open" : ""}`}>
+                        <td><input type="checkbox" aria-label={`Sertakan ${i.original_filename}`} checked={i.status !== "skipped" && i.status !== "invalid"}
+                          disabled={!canInclude(i.status) || busy} onChange={() => include([i.id], i.status === "skipped")} /></td>
+                        <td><div className="filecell"><DocIcon filename={i.original_filename} /><div><Clip text={i.original_filename} /><span className="small muted">{formatSize(i.size_bytes)}</span></div></div></td>
+                        <td>{i.status === "invalid" ? <span className="muted">Tidak akan disimpan</span>
+                          : <>{i.proposed_filename ? <FileName name={i.proposed_filename} /> : <NameDraft parts={i} filename={i.original_filename} />}<FolderPath parts={i} /></>}</td>
+                        <td><Status tone={tone} icon={icon}>{text}</Status>{why && <span className="small muted clip" title={why}>{why}</span>}</td>
+                        <td className="w-act"><div className="acts">
+                          {i.status === "duplicate" && <button className="btn quiet sm" disabled={busy} onClick={() => keepDuplicate(i.id)}>Tetap simpan</button>}
+                          {editable && <button className="btn quiet sm" aria-expanded={shown} aria-label={`${shown ? "Tutup" : "Ubah"} ${i.original_filename}`}
+                            onClick={() => setActive(shown ? null : i.id)}>{shown ? "Tutup" : "Ubah"}</button>}
+                        </div></td>
                       </tr>
                       {shown && (
-                        <tr className="editor"><td colSpan={3}>
-                          <form className="row" onSubmit={(e) => {
-                            e.preventDefault();
-                            patch([i.id], { ...toBody(draft), label: draft.label }, () => setActive(null));
-                          }}>
-                            {fields(draft, setDraft, "Pilih")}
-                            <div className="row actions">
-                              <button className="primary" disabled={busy || i.status === "skipped"}>Simpan</button>
-                              {i.status === "duplicate" && <button type="button" disabled={busy}
-                                onClick={() => patch([i.id], { keep_duplicate: true }, () => setActive(null))}>Tetap simpan duplikat</button>}
-                              <button type="button" onClick={() => setActive(null)}>Tutup</button>
-                            </div>
-                            {error && <div className="alert error">{error}</div>}
-                          </form>
+                        <tr className="edit"><td colSpan={5}>
+                          <UploadEditor item={i} categories={categories} busy={busy} error={error} hasNext={(counts.pending_classification ?? 0) > (i.status === "pending_classification" ? 1 : 0)}
+                            findWithoutNokol={withoutNokol} onClose={() => setActive(null)} onSave={(value, ids) => save(i, value, ids)} />
                         </td></tr>
                       )}
                     </Fragment>
                   );
                 })}
-                {!rows.items.length && <tr><td colSpan={3}>Tidak ada file pada tampilan ini.</td></tr>}
+                {!rows.items.length && <tr><td colSpan={5}><Empty icon="search" title="Tidak ada file pada tampilan ini" /></td></tr>}
               </tbody>
             </table>
-          </div>
+            {rows.total > SIZE && <Pager page={page} size={SIZE} total={rows.total} unit="file" onPage={(p) => { setPage(p); setActive(null); }} />}
+            <div className="commit">
+              <p>{sendable ? <b>{formatNumber(sendable)} file siap</b> : <b>Belum ada file yang siap</b>}{waiting > 0 && <span className="muted">, {formatNumber(waiting)} masih perlu diperiksa</span>}</p>
+              <button className="btn" disabled={working} onClick={() => setDiscarding(true)}>Batalkan</button>
+              <button className="btn primary" disabled={working || !sendable} onClick={upload}><Icon name="upload" />Upload{sendable ? ` ${formatNumber(sendable)} file` : ""}</button>
+            </div>
+          </section>
+        </>
+      )}
 
-          <Pager page={page} size={SIZE} total={rows.total} onPage={setPage} />
-
-          <div className="row" style={{ marginTop: 12 }}>
-            {open && <button className="primary" disabled={working || !(counts.ready || counts.failed)} onClick={upload}>Upload</button>}
-            <button disabled={working} onClick={cancel}>Batalkan</button>
-          </div>
-        </div>
+      {discarding && batch && (
+        <Dialog title="Batalkan upload ini?" confirmLabel="Batalkan upload" cancelLabel="Kembali" onClose={() => setDiscarding(false)} onConfirm={cancel}>
+          <p>File yang belum tersimpan dibuang dari daftar. File di komputer Anda{counts.success ? " dan dokumen yang sudah tersimpan" : ""} tidak terhapus.</p>
+        </Dialog>
       )}
     </>
   );

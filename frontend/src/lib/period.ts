@@ -56,6 +56,7 @@ export function describe({ from, to }: { from: string; to: string }): string {
     const [y, m, d] = iso.split("-").map(Number);
     return `${pad(d)} ${["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][m - 1]} ${y}`;
   };
+  if (from && from === to) return short(from);
   if (from && to) return `${short(from)} – ${short(to)}`;
   return from ? `Sejak ${short(from)}` : to ? `Sampai ${short(to)}` : "Semua waktu";
 }

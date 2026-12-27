@@ -1,31 +1,38 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import ActionMenu from "../components/ActionMenu";
 import Dialog from "../components/ConfirmDialog";
+import Icon from "../components/Icon";
 import NokolAutocomplete from "../components/NokolAutocomplete";
 import PeriodFilter from "../components/PeriodFilter";
 import RenameDialog from "../components/RenameDialog";
+import { Clip, DocIcon, Empty, FileName, TableState } from "../components/ui";
 import { MONTHS } from "../lib/files";
+import { dayGroup, formatStamp, officer } from "../lib/format";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { ALL_TIME, toQuery } from "../lib/period";
 import { useAction } from "../lib/useAction";
+import { useTier } from "../lib/useTier";
 import type { Category, DocumentRow, Paged, Role } from "../types";
 
 const SIZE = 25;
 const EMPTY = { q: "", category_id: "", nokol: "", nokolText: "", period: ALL_TIME };
+/** Kunci urutan server, judul, kelas lebar kolom, dan tingkat layar terkecil yang menampilkannya (lihat useTier).
+    Kategori, perusahaan, lalu periode boleh hilang lebih dulu karena sudah ada di nama file. */
 const COLUMNS = [
-  ["filename", "Nama File"], ["category", "Jenis"], ["period", "Periode"], ["nokol", "NOKOL"],
-  ["company", "Perusahaan"], ["uploaded", "Diupload"], ["uploader", "Petugas"],
+  ["filename", "Dokumen", "", 0], ["category", "Kategori", "c-cat", 3], ["period", "Periode Dokumen", "c-period", 2], ["nokol", "NOKOL", "c-nokol", 1],
+  ["company", "Perusahaan", "c-company", 3], ["uploaded", "Waktu Upload", "c-time", 1], ["npp", "NPP Petugas", "c-npp", 1],
 ] as const;
 type Sort = { key: string; order: "asc" | "desc" };
 
-/** `history` diisi role pengguna bila dipakai sebagai halaman Riwayat Upload. */
-export default function Documents({ history }: { history?: Role }) {
-  // Operator hanya melihat unggahannya sendiri, jadi kolom Petugas tidak perlu.
-  const columns = history === "operator" ? COLUMNS.filter(([key]) => key !== "uploader") : COLUMNS;
-  const [form, setForm] = useState(EMPTY);
-  const [query, setQuery] = useState({ filters: EMPTY, page: 1 });
+/** `history` diisi role pengguna bila dipakai sebagai halaman Riwayat Upload; `nokol` adalah filter awal dari tautan. */
+export default function Documents({ history, nokol: initialNokol = "" }: { history?: Role; nokol?: string }) {
+  // Operator hanya melihat unggahannya sendiri, jadi kolom petugas tidak perlu.
+  const tier = useTier();
+  const columns = COLUMNS.filter(([key, , , min]) => tier >= min && !(key === "npp" && history === "operator"));
+  const [form, setForm] = useState({ ...EMPTY, nokol: initialNokol, nokolText: initialNokol });
+  const [query, setQuery] = useState({ filters: form, page: 1 });
   const [sort, setSort] = useState<Sort | null>(null); // null = terbaru dulu
   const [rows, setRows] = useState<Paged<DocumentRow> | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,84 +82,98 @@ export default function Documents({ history }: { history?: Role }) {
     return message;
   });
 
-  const filtered = !!(query.filters.q || query.filters.category_id || query.filters.nokol || query.filters.period.from || query.filters.period.to);
+  const { filters } = query;
+  const filtered = !!(filters.q || filters.category_id || filters.nokol || filters.period.from || filters.period.to);
+  // Kelompok hari hanya benar bila urutannya terbaru dulu; angka di pencarian mendahulukan NOKOL yang persis sama.
+  const grouped = !!history && (sort ? sort.key === "uploaded" && sort.order === "desc" : !/(^|\s)\d+(\s|$)/.test(filters.q));
 
   return (
     <>
-      <Messages error={error} notice={notice} />
-      <form className="card row filters" onSubmit={(e) => e.preventDefault()} role="search">
-        <label className="field grow">Cari nama file, perusahaan, atau NOKOL
-          <input type="search" maxLength={100} autoComplete="off" placeholder="Ketik untuk mencari, mis. sinar setoran"
-            value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} />
-        </label>
-        <label className="field">Jenis file
-          <select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
-            <option value="">Semua</option>
+      <Messages error={rows ? error : ""} notice={notice} />
+      <section className="panel">
+        <form className="tools" onSubmit={(e) => e.preventDefault()} role="search">
+          <div className="search"><Icon name="search" />
+            <input className="in" type="search" maxLength={100} autoComplete="off" aria-label="Cari nama file, perusahaan, atau NOKOL"
+              placeholder="Cari nama file, perusahaan, atau NOKOL" value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} />
+          </div>
+          <select className="in" aria-label="Kategori" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+            <option value="">Semua kategori</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
           </select>
-        </label>
-        {/* Filter NOKOL hanya menerima angka; nama perusahaan dipakai untuk memilih dari daftar. */}
-        <NokolAutocomplete label="NOKOL" value={form.nokolText}
-          onChange={(text) => setForm((f) => ({ ...f, nokolText: text, nokol: /^\d*$/.test(text.trim()) ? text.trim() : "" }))} />
-        <PeriodFilter label="Tanggal Upload" value={form.period} onChange={(period) => setForm((f) => ({ ...f, period }))} />
-        <button type="button" onClick={() => setForm({ ...EMPTY })}>Reset</button>
-      </form>
+          {/* Filter NOKOL hanya menerima angka; nama perusahaan dipakai untuk memilih dari daftar. */}
+          <NokolAutocomplete label="NOKOL" compact value={form.nokolText}
+            onChange={(text) => setForm((f) => ({ ...f, nokolText: text, nokol: /^\d*$/.test(text.trim()) ? text.trim() : "" }))} />
+          <PeriodFilter label="Tanggal Upload" value={form.period} onChange={(period) => setForm((f) => ({ ...f, period }))} />
+          <button type="button" className="btn quiet" disabled={!filtered && !form.nokolText} onClick={() => setForm(EMPTY)}>Reset</button>
+        </form>
 
-      {rows && (
-        <div className="card">
-          <p className="mute" role="status">{rows.total} dokumen</p>
-          <div className="wrap">
-            <table>
-              <thead><tr>
-                {columns.map(([key, title]) => (
-                  <th key={key} aria-sort={sort?.key === key ? (sort.order === "asc" ? "ascending" : "descending") : undefined}>
-                    <button type="button" className="sort" onClick={() => toggleSort(key)}>
-                      {title}<span aria-hidden="true">{sort?.key === key ? (sort.order === "asc" ? "▲" : "▼") : "↕"}</span>
-                    </button>
-                  </th>
-                ))}
-                <th>Aksi</th>
-              </tr></thead>
-              <tbody>
-                {rows.items.map((d) => (
-                  <tr key={d.id}>
-                    <td className="filename">{d.filename}</td>
-                    <td>{d.category}</td>
-                    <td>{MONTHS[d.month - 1]} {d.year}</td>
-                    <td>{d.nokol}</td>
-                    <td>{d.company}</td>
-                    <td>{history ? new Date(d.uploaded_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : new Date(d.uploaded_at).toLocaleDateString("id-ID")}</td>
-                    {history !== "operator" && <td>{d.uploaded_by}</td>}
-                    <td>
+        <table className="docs">
+          <thead><tr>
+            {columns.map(([key, title, width]) => (
+              <th key={key} className={width} aria-sort={sort?.key === key ? (sort.order === "asc" ? "ascending" : "descending") : undefined}>
+                <button type="button" className="sort" onClick={() => toggleSort(key)}>
+                  {title}<Icon name={sort?.key === key ? (sort.order === "asc" ? "up" : "down") : "sort"} />
+                </button>
+              </th>
+            ))}
+            <th className="act">Aksi</th>
+          </tr></thead>
+          <tbody>
+            {!rows && <TableState cols={columns.length + 1} failed={!!error} onRetry={() => run(load)} />}
+            {rows?.items.map((d, i) => {
+              const group = grouped ? dayGroup(d.uploaded_at) : "";
+              const by = officer(d);
+              return (
+                <Fragment key={d.id}>
+                  {group && (i === 0 || dayGroup(rows.items[i - 1].uploaded_at) !== group) && <tr className="day"><td colSpan={columns.length + 1}>{group}</td></tr>}
+                  <tr className="row">
+                    <td><div className="filecell"><DocIcon filename={d.filename} /><div>
+                      <FileName name={d.filename} />
+                      {tier === 0 && <span className="small muted clip">{formatStamp(d.uploaded_at)}{history !== "operator" && `, ${by.text}`}</span>}
+                    </div></div></td>
+                    {columns.slice(1).map(([key]) => <td key={key}>{{
+                      category: <span className="tag t clip" title={d.category}>{d.category}</span>,
+                      period: `${MONTHS[d.month - 1]} ${d.year}`,
+                      nokol: <span className="num clip" title={d.nokol}>{d.nokol}</span>,
+                      company: <Clip text={d.company} />,
+                      uploaded: formatStamp(d.uploaded_at),
+                      npp: <Clip text={by.text} title={by.title} />,
+                    }[key as string]}</td>)}
+                    <td className="act">
                       {history ? (
                         <ActionMenu label={`Aksi untuk ${d.filename}`} actions={[
-                          { label: "Ubah penamaan", run: () => setModal({ kind: "rename", doc: d }) },
-                          { label: "Unduh", run: () => download(d.id) },
-                          { label: "Hapus data", danger: true, run: () => setModal({ kind: "delete", doc: d }) },
+                          { label: "Ubah penamaan", icon: "edit", run: () => setModal({ kind: "rename", doc: d }) },
+                          { label: "Unduh", icon: "download", run: () => download(d.id) },
+                          { label: "Hapus data", icon: "trash", danger: true, run: () => setModal({ kind: "delete", doc: d }) },
                         ]} />
-                      ) : <a className="btn" href={`/api/documents/${d.id}/download`} download aria-label={`Unduh ${d.filename}`}>Unduh</a>}
+                      ) : <a className="btn quiet icon sm" href={`/api/documents/${d.id}/download`} download title="Unduh" aria-label={`Unduh ${d.filename}`}><Icon name="download" /></a>}
                     </td>
                   </tr>
-                ))}
-                {!rows.items.length && <tr><td colSpan={columns.length + 1}>{filtered
-                  ? "Tidak ada dokumen yang cocok. Ubah atau reset filter."
-                  : history ? "Belum ada dokumen yang Anda upload." : "Belum ada dokumen yang bisa Anda lihat."}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <Pager page={query.page} size={SIZE} total={rows.total} onPage={(page) => setQuery((q) => ({ ...q, page }))} />
-        </div>
-      )}
+                </Fragment>
+              );
+            })}
+            {rows && !rows.items.length && (
+              <tr><td colSpan={columns.length + 1}>{filtered
+                ? <Empty icon="search" title="Tidak ada dokumen yang cocok" action={<button className="btn" onClick={() => setForm(EMPTY)}>Reset filter</button>} />
+                : <Empty icon="folder" title={history ? "Belum ada yang diupload" : "Belum ada dokumen"} action={history && <a className="btn" href="#/upload">Upload dokumen</a>} />}</td></tr>
+            )}
+          </tbody>
+        </table>
+        {rows && <Pager page={query.page} size={SIZE} total={rows.total} unit="dokumen" onPage={(page) => {
+          setQuery((q) => ({ ...q, page }));
+          document.getElementById("main")?.scrollTo(0, 0);
+        }} />}
+      </section>
 
       {modal?.kind === "rename" && (
         <RenameDialog document={modal.doc} categories={categories} onClose={() => setModal(null)}
-          onSaved={(filename) => { setModal(null); change(async () => undefined, `Nama file disimpan: ${filename}`); }} />
+          onSaved={(filename) => { setModal(null); change(async () => undefined, `Nama disimpan: ${filename}`); }} />
       )}
       {modal?.kind === "delete" && (
         <Dialog title="Hapus data ini?" confirmLabel="Hapus" delay={5} onClose={() => setModal(null)}
-          onConfirm={() => change(() => api(`/documents/${modal.doc.id}`, { method: "DELETE" }), `${modal.doc.filename} dihapus.`)}>
-          <p><b style={{ overflowWrap: "anywhere" }}>{modal.doc.filename}</b></p>
-          <p>Data hilang dari Riwayat Upload dan Dokumen. Filenya dipindahkan ke folder _TERHAPUS di penyimpanan, tidak dimusnahkan.</p>
+          onConfirm={() => change(() => api(`/documents/${modal.doc.id}`, { method: "DELETE" }), `${modal.doc.filename} dihapus`)}>
+          <div className="filecell"><DocIcon filename={modal.doc.filename} /><b className="wrap">{modal.doc.filename}</b></div>
+          <p>Data hilang dari Riwayat Upload dan Dokumen untuk semua pengguna. Filenya dipindahkan ke folder _TERHAPUS, tidak dimusnahkan.</p>
         </Dialog>
       )}
     </>

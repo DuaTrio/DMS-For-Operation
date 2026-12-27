@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, func, or_, select
+from sqlalchemy import BigInteger, String, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import client_ip, record
@@ -23,6 +23,10 @@ def _visible(query):
     return query.where(Document.status == "stored")
 
 
+# NPP disimpan di users.username. Akun terhapus diberi awalan "hapus-{id}-" (lihat users.py), jadi awalannya dibuang.
+NPP = case((User.deleted_at.is_not(None), func.substr(User.username, func.length(cast(User.id, String)) + 8)),
+           else_=User.username)
+
 # Kolom yang boleh diurutkan. Nama dari klien tidak pernah masuk ke SQL secara langsung.
 SORTS = {
     "filename": (func.lower(Document.current_filename),),
@@ -32,6 +36,7 @@ SORTS = {
     "company": (Company.name,),
     "uploaded": (Document.uploaded_at,),
     "uploader": (func.lower(User.full_name),),
+    "npp": (func.length(NPP), NPP),  # panjang dulu agar 999 berada sebelum 1234
 }
 
 
@@ -50,7 +55,7 @@ def search(
     nokol: str = Query("", max_length=30),
     uploaded_from: datetime | None = None,  # inklusif
     uploaded_before: datetime | None = None,  # eksklusif
-    sort: str = Query("", pattern="^(|filename|category|period|nokol|company|uploaded|uploader)$"),
+    sort: str = Query("", pattern="^(|filename|category|period|nokol|company|uploaded|uploader|npp)$"),
     order: str = Query("asc", pattern="^(asc|desc)$"),
     page: int = Query(1, ge=1),
     size: int = Query(25, ge=1, le=100),
@@ -58,7 +63,7 @@ def search(
     db: Session = Depends(get_db),
 ) -> dict:
     query = _visible(
-        select(Document, Category.code, CollectiveNumber.nokol, Company.name, User.full_name)
+        select(Document, Category.code, CollectiveNumber.nokol, Company.name, User.full_name, NPP.label("npp"))
         .join(Category, Category.id == Document.category_id)
         .join(CollectiveNumber, CollectiveNumber.id == Document.collective_id)
         .join(Company, Company.id == CollectiveNumber.company_id)
@@ -99,8 +104,11 @@ def search(
         "id": d.id, "doc_code": d.doc_code, "filename": d.current_filename,
         "original_filename": d.original_filename, "category": code, "month": d.period_month,
         "year": d.period_year, "nokol": number, "company": company, "size_bytes": d.size_bytes, "category_id": d.category_id, "label": d.label or "",
-        "uploaded_by": uploader, "uploaded_at": d.uploaded_at.isoformat() + "Z",
-    } for d, code, number, company, uploader in rows]}
+        "uploaded_by": uploader,
+        # Akun lama yang login-nya memakai huruf tidak punya NPP.
+        "uploaded_by_npp": npp if npp.isascii() and npp.isdigit() else None,
+        "uploaded_at": d.uploaded_at.isoformat() + "Z",
+    } for d, code, number, company, uploader, npp in rows]}
 
 
 @router.get("/{document_id}/download")

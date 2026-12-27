@@ -1,35 +1,29 @@
-import { KeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { useDismiss } from "../lib/useDismiss";
+import { useFloating } from "../lib/useFloating";
 import type { Nokol, Paged } from "../types";
+import { Highlight } from "./ui";
 
-function Highlight({ text, term }: { text: string; term: string }) {
-  const at = term ? text.toUpperCase().indexOf(term.toUpperCase()) : -1;
-  if (at < 0) return <>{text}</>;
-  return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
-}
-
-export default function NokolAutocomplete({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
+/** `compact` menyembunyikan label untuk dipakai di baris filter. */
+export default function NokolAutocomplete({ label, value, onChange, compact }: {
+  label: string; value: string; onChange: (text: string) => void; compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Nokol[]>([]);
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"loading" | "done" | string>("loading");
   const [active, setActive] = useState(-1);
-  const [offset, setOffset] = useState(0);
   const root = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const id = useId();
   const term = value.trim();
   const close = useCallback(() => setOpen(false), []);
   useDismiss(root, open, close);
 
-  // Daftar digeser ke kiri bila akan keluar dari tepi layar.
-  useLayoutEffect(() => {
-    if (!open || !root.current) return;
-    const box = root.current.getBoundingClientRect();
-    const width = Math.max(box.width, 300);
-    setOffset(Math.max(16 - box.left, Math.min(0, document.documentElement.clientWidth - 16 - width - box.left)));
-  }, [open]);
+  useFloating(input, box, open);
 
   useEffect(() => {
     if (!open) return;
@@ -67,27 +61,27 @@ export default function NokolAutocomplete({ label, value, onChange }: { label: s
   }
 
   return (
-    <div className="nokol" ref={root}>
-      <label className="field">{label}
-        <input role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list" autoComplete="off"
-          aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
-          placeholder="NOKOL atau perusahaan" value={value} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+    <div className="combobox" ref={root}>
+      <label className="field">{!compact && <span>{label}</span>}
+        <input ref={input} className="in" data-part="NOKOL" role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list" autoComplete="off"
+          aria-label={compact ? label : undefined} aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
+          placeholder={compact ? label : "Nomor atau perusahaan"} value={value} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
           onChange={(e) => { onChange(e.target.value); setOpen(true); }} onKeyDown={onKey} />
       </label>
       {open && (
-        <div className="nokol-list" style={{ left: offset }}>
-          {!ready && <div className="note" role="status">{state === "loading" ? "Mencari…" : state}</div>}
-          {ready && !items.length && <div className="note" role="status">Tidak ada NOKOL yang cocok</div>}
+        <div className="pop combo" ref={box}>
+          {!ready && <p role="status">{state === "loading" ? "Mencari…" : state}</p>}
+          {ready && !items.length && <p role="status">{compact ? "NOKOL tidak ditemukan" : "NOKOL tidak ditemukan. Tambahkan dulu di Management Nokol."}</p>}
           <ul id={id} role="listbox" aria-label="Daftar NOKOL" ref={list} hidden={!ready || !items.length}>
             {items.map((n, i) => (
               <li key={n.nokol} id={`${id}-${i}`} role="option" aria-selected={i === active} data-chosen={n.nokol === term || undefined}
                 onPointerDown={(e) => e.preventDefault()} onClick={() => pick(n)} onPointerEnter={() => setActive(i)}>
-                <span className="number"><Highlight text={n.nokol} term={term} /></span>
-                <span className="company"><Highlight text={n.company_name} term={term} /></span>
+                <span className="num"><Highlight text={n.nokol} term={term} /></span>
+                <span className="clip" title={n.company_name}><Highlight text={n.company_name} term={term} /></span>
               </li>
             ))}
           </ul>
-          {ready && total > items.length && <div className="note">{items.length} dari {total}. Ketik lebih banyak untuk mempersempit.</div>}
+          {ready && total > items.length && <p>{items.length} dari {total}</p>}
         </div>
       )}
     </div>

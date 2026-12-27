@@ -106,3 +106,28 @@ def test_rename_and_delete_document(app, admin, operator, viewer, master):  # no
     kept = list((storage.root / "_TERHAPUS" / doc["id"]).iterdir())
     assert len(kept) == 1 and kept[0].read_bytes()
     assert admin.delete(url).status_code == 404
+
+
+def test_uploader_npp_only_when_real(app, admin, master):  # noqa: F811
+    """NPP berasal dari akun; akun lama tanpa NPP dikirim null, dan NPP akun terhapus tetap utuh."""
+    from tests.helpers import PASSWORD
+
+    ids = {}
+    for npp, file in (("20418", "burekol jan 2026 123456789.csv"), ("999", "setoran feb 2026 123456789.csv")):
+        ids[npp] = admin.post("/api/users", json={
+            "username": npp, "full_name": f"Petugas {npp}", "password": PASSWORD, "role": "operator"}).json()["id"]
+        client = login_client(app, npp)
+        batch = new_batch(client)
+        assert send(client, batch, file)["status"] == "ready"
+        client.post(f"/api/uploads/{batch}/confirm")
+        work(app)
+    _store(app, admin, "setoran mar 2026 123456789.csv")  # akun "admin" tidak punya NPP
+
+    def rows(**params):
+        return [(d["uploaded_by"], d["uploaded_by_npp"]) for d in
+                admin.get("/api/documents", params=params).json()["items"]]
+
+    assert dict(rows()) == {"Petugas 20418": "20418", "Petugas 999": "999", "Admin": None}
+    assert admin.delete(f"/api/users/{ids['999']}").status_code == 200
+    assert dict(rows())["Petugas 999"] == "999"
+    assert [npp for _, npp in rows(sort="npp") if npp] == ["999", "20418"]
