@@ -1,11 +1,8 @@
 import { FormEvent, useState } from "react";
 import { api, errorText } from "../api";
-import { FolderPath, NameLabel } from "../components/NameParts";
 import PasswordField from "../components/PasswordField";
-import { DocIcon, Note } from "../components/ui";
+import { Note } from "../components/ui";
 import type { User } from "../types";
-
-const EXAMPLE = { category: "SETORAN", nokol: "92", month: 7, year: 2026, company: "PT KARYA BERSAMA" };
 
 export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [username, setUsername] = useState("");
@@ -32,11 +29,6 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
         <svg className="bg" viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M0 0H24L77 53L60 70L24 34V100H0ZM120 0H96L43 53L60 70L96 34V100H120Z" /></svg>
         <img className="logo" src="/brand/logo_moda_gelap.svg" alt="MODA" />
         <h1>Pusat pengelolaan dokumen SIMPONI DPLK</h1>
-        <div className="demo" aria-hidden="true">
-          <div className="raw"><DocIcon filename="a.docx" /><span>setoran_juli_2026_92.docx</span></div>
-          <NameLabel parts={EXAMPLE} brief />
-          <FolderPath parts={EXAMPLE} />
-        </div>
       </section>
       <section className="gate">
         <form onSubmit={submit}>

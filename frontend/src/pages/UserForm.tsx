@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { api, errorText } from "../api";
+import { api, ApiError, errorText } from "../api";
 import Icon from "../components/Icon";
 import PasswordField from "../components/PasswordField";
 import { Note } from "../components/ui";
@@ -48,7 +48,9 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
       }
       onSaved(user ? `Perubahan ${name.trim()} disimpan` : `Pengguna ${name.trim()} dibuat`);
     } catch (e) {
-      setFailure(errorText(e)); // isian tetap ada di form
+      // NPP ganda (409) ditampilkan tepat di kolom NPP; isian lain tetap ada di form.
+      if (!user && e instanceof ApiError && e.status === 409) setErrors({ ...problems, npp: `${e.message}.` });
+      else setFailure(errorText(e));
       setBusy(false);
     }
   }
@@ -61,7 +63,7 @@ export default function UserForm({ user, self, focusRole, onSaved }: {
           <div className="two">
             <label className="field"><span>NPP</span>
               <input className="in" value={npp} disabled={!!user} inputMode="numeric" maxLength={64} autoComplete="off" autoFocus={!user}
-                aria-invalid={!!errors.npp} onChange={(e) => setNpp(e.target.value.replace(/[^0-9]/g, ""))} />
+                aria-invalid={!!errors.npp} onChange={(e) => { setNpp(e.target.value.replace(/[^0-9]/g, "")); setErrors((old) => ({ ...old, npp: "" })); }} />
               {errors.npp ? <span className="err">{errors.npp}</span> : <span className="hint">{user ? "Tidak bisa diubah" : "Dipakai untuk login. Angka saja, minimal 3 digit."}</span>}
             </label>
             <label className="field"><span>Nama lengkap</span>

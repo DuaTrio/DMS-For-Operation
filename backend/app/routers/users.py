@@ -68,8 +68,8 @@ def create_user(body: UserCreate, admin: User = Depends(require_roles("admin")),
     problem = password_problem(body.password)
     if problem:
         raise HTTPException(422, problem)
-    if db.scalar(select(User).where(User.username == username)):
-        raise HTTPException(409, "NPP sudah dipakai")
+    if owner := db.scalar(select(User).where(User.username == username)):
+        raise HTTPException(409, f"NPP {username} sudah dipakai oleh {owner.full_name}")
 
     user = User(username=username, full_name=body.full_name.strip(), password_hash=hash_password(body.password), role=body.role)
     db.add(user)

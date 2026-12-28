@@ -55,6 +55,14 @@ def test_deactivating_user_revokes_sessions(app, admin):
     assert op.get("/api/auth/me").status_code == 401
 
 
+def test_duplicate_npp_names_the_owner(admin):
+    body = {"username": "9123", "full_name": "Fikri", "password": "Rahasia#123", "role": "operator"}
+    assert admin.post("/api/users", json=body).status_code == 201
+    dup = admin.post("/api/users", json={**body, "full_name": "Orang Lain"})
+    assert dup.status_code == 409
+    assert dup.json()["detail"] == "NPP 9123 sudah dipakai oleh Fikri"
+
+
 # ---------- RBAC & kategori ----------
 
 def test_viewer_and_operator_cannot_create_category(app, viewer, operator):
