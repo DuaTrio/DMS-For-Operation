@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .config import Settings
 from .models import (
-    Category, Document, DocumentCounter, DocumentEvent, UploadBatch, UploadItem, User, utcnow,
+    Category, CollectiveNumber, Document, DocumentCounter, DocumentEvent, UploadBatch, UploadItem, User, utcnow,
 )
 from .storage import StorageAdapter, UnsafePathError
 from .uploads import active_category_ids, free_path
@@ -62,6 +62,8 @@ def _reserve(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
     category = db.get(Category, item.category_id)
     if category is None or category.id not in active_category_ids(db):
         raise PermanentError("Jenis dokumen tidak aktif")
+    if not db.get(CollectiveNumber, item.collective_id).is_active:
+        raise PermanentError("NOKOL nonaktif")
     folder, name = free_path(db, storage, settings, item)
     path = f"{folder}/{name}"
     document = Document(

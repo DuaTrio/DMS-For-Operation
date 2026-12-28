@@ -30,7 +30,7 @@ export default function NokolAutocomplete({ label, value, onChange, compact }: {
     let stale = false; // jawaban untuk ketikan lama diabaikan
     setState("loading");
     const timer = setTimeout(() => {
-      api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(term)}&size=20`)
+      api<Paged<Nokol>>(`/master/nokol?q=${encodeURIComponent(term)}&size=20${compact ? "" : "&active_only=true"}`)
         .then((r) => { if (!stale) { setItems(r.items); setTotal(r.total); setActive(-1); setState("done"); } })
         .catch((e) => { if (!stale) { setItems([]); setState(errorText(e)); } });
     }, 250);

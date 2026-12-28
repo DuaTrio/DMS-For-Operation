@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import ActionMenu from "../components/ActionMenu";
+import Dialog from "../components/ConfirmDialog";
 import Icon from "../components/Icon";
+import RenameCompanyDialog from "../components/RenameCompanyDialog";
 import { Clip, Empty, Highlight, Note, TableState } from "../components/ui";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
@@ -23,6 +26,7 @@ export default function MasterNokol({ user }: { user: User }) {
   const [file, setFile] = useState<File | null>(null);
   const [rowErrors, setRowErrors] = useState<ImportResult["errors"]>([]);
   const { error, notice, busy, run } = useAction();
+  const [modal, setModal] = useState<{ kind: "rename" | "off"; row: Nokol } | null>(null);
 
   useEffect(() => {
     let current = true; // abaikan respons lama bila ketikan sudah berubah
@@ -47,6 +51,14 @@ export default function MasterNokol({ user }: { user: User }) {
     });
   }
 
+  function setActive(row: Nokol, active: boolean) {
+    run(async () => {
+      await api(`/master/nokol/${row.nokol}`, { method: "PATCH", json: { is_active: active } });
+      setVersion((v) => v + 1);
+      return `NOKOL ${row.nokol} ${active ? "diaktifkan kembali" : "dinonaktifkan"}`;
+    });
+  }
+
   function importCsv(event: FormEvent) {
     event.preventDefault();
     if (!file) return;
@@ -66,16 +78,29 @@ export default function MasterNokol({ user }: { user: User }) {
       <div className="tools"><div className="search"><Icon name="search" />
         <input className="in" type="search" aria-label="Cari NOKOL atau perusahaan" placeholder="Cari NOKOL atau perusahaan" value={q}
           onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-      </div></div>
+      </div>
+        {canEdit && <a className="btn" href="/api/master/nokol/export" download><Icon name="download" />Unduh Excel</a>}
+      </div>
       <table className="nokols">
-        <thead><tr><th className="c-nokol">NOKOL</th><th>Perusahaan</th><th className="w-link"><span className="sr">Aksi</span></th></tr></thead>
+        <thead><tr><th className="c-nokol">NOKOL</th><th>Perusahaan</th><th className="act">Aksi</th></tr></thead>
         <tbody>
           {!data && <TableState cols={3} failed={failed} onRetry={() => { setFailed(false); setVersion((v) => v + 1); }} />}
           {data?.items.map((n) => (
-            <tr key={n.nokol} className="row">
+            <tr key={n.nokol} className={`row${n.is_active ? "" : " inactive"}`}>
               <td><span className="num clip" title={n.nokol}><Highlight text={n.nokol} term={q.trim()} /></span></td>
-              <td><span className="clip" title={n.company_name}><Highlight text={n.company_name} term={q.trim()} /></span></td>
-              <td className="w-link"><a className="btn quiet sm" href={`#/documents?nokol=${n.nokol}`} aria-label={`Lihat dokumen NOKOL ${n.nokol}`}>Lihat dokumen</a></td>
+              <td><div className="named">
+                <span className="clip" title={n.company_name}><Highlight text={n.company_name} term={q.trim()} /></span>
+                {!n.is_active && <span className="tag">Nonaktif</span>}
+              </div></td>
+              <td className="act">
+                <ActionMenu label={`Aksi untuk NOKOL ${n.nokol}`} actions={[
+                  { label: "Lihat dokumen", icon: "file", run: () => { window.location.hash = `#/documents?nokol=${n.nokol}`; } },
+                  ...(canEdit ? [{ label: "Ganti nama perusahaan", icon: "edit" as const, run: () => setModal({ kind: "rename", row: n }) }] : []),
+                  ...(user.role === "admin" ? [n.is_active
+                    ? { label: "Nonaktifkan NOKOL", icon: "stop" as const, danger: true, run: () => setModal({ kind: "off", row: n }) }
+                    : { label: "Aktifkan NOKOL", icon: "ok" as const, run: () => setActive(n, true) }] : []),
+                ]} />
+              </td>
             </tr>
           ))}
           {data && !data.items.length && <tr><td colSpan={3}><Empty icon="hash" title={q ? "NOKOL tidak ditemukan" : "Belum ada NOKOL"} /></td></tr>}
@@ -119,6 +144,16 @@ export default function MasterNokol({ user }: { user: User }) {
             )}
           </section>
         </div>
+      )}
+      {modal?.kind === "rename" && (
+        <RenameCompanyDialog row={modal.row} onClose={() => setModal(null)}
+          onSaved={(name) => { setModal(null); run(async () => { setVersion((v) => v + 1); return `Nama perusahaan disimpan: ${name}`; }); }} />
+      )}
+      {modal?.kind === "off" && (
+        <Dialog title="Nonaktifkan NOKOL?" confirmLabel="Nonaktifkan" onClose={() => setModal(null)} onConfirm={() => setActive(modal.row, false)}>
+          <p><b>{modal.row.nokol}</b>, {modal.row.company_name}</p>
+          <p>NOKOL ini tidak bisa dipilih untuk upload baru. Dokumen yang sudah tersimpan tetap ada, dan NOKOL bisa diaktifkan kembali.</p>
+        </Dialog>
       )}
     </>
   );

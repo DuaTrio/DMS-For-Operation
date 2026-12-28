@@ -8,7 +8,7 @@ import PeriodFilter from "../components/PeriodFilter";
 import RenameDialog from "../components/RenameDialog";
 import { Clip, DocIcon, Empty, FileName, TableState } from "../components/ui";
 import { MONTHS } from "../lib/files";
-import { dayGroup, formatStamp, officer } from "../lib/format";
+import { dayGroup, formatDate, formatStamp, officer } from "../lib/format";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { ALL_TIME, toQuery } from "../lib/period";
@@ -19,10 +19,10 @@ import type { Category, DocumentRow, Paged, Role } from "../types";
 const SIZE = 25;
 const EMPTY = { q: "", category_id: "", nokol: "", nokolText: "", period: ALL_TIME };
 /** Kunci urutan server, judul, kelas lebar kolom, dan tingkat layar terkecil yang menampilkannya (lihat useTier).
-    Kategori, perusahaan, lalu periode boleh hilang lebih dulu karena sudah ada di nama file. */
+    Kategori lalu periode boleh hilang lebih dulu karena sudah ada di nama file. */
 const COLUMNS = [
   ["filename", "Dokumen", "", 0], ["category", "Kategori", "c-cat", 3], ["period", "Periode Dokumen", "c-period", 2], ["nokol", "NOKOL", "c-nokol", 1],
-  ["company", "Perusahaan", "c-company", 3], ["uploaded", "Waktu Upload", "c-time", 1], ["npp", "NPP Petugas", "c-npp", 1],
+  ["uploaded", "Waktu Upload", "c-time", 1], ["npp", "NPP Petugas", "c-npp", 1],
 ] as const;
 type Sort = { key: string; order: "asc" | "desc" };
 
@@ -38,7 +38,7 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
   const [categories, setCategories] = useState<Category[]>([]);
   const { error, notice, run } = useAction();
   const sequence = useRef(0);
-  const [modal, setModal] = useState<{ kind: "rename" | "delete"; doc: DocumentRow } | null>(null);
+  const [modal, setModal] = useState<{ kind: "detail" | "rename" | "delete"; doc: DocumentRow } | null>(null);
 
   const load = useCallback(async () => {
     const { q, category_id, nokol, period } = query.filters;
@@ -127,16 +127,18 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
                 <Fragment key={d.id}>
                   {group && (i === 0 || dayGroup(rows.items[i - 1].uploaded_at) !== group) && <tr className="day"><td colSpan={columns.length + 1}>{group}</td></tr>}
                   <tr className="row">
-                    <td><div className="filecell"><DocIcon filename={d.filename} /><div>
+                    <td><div className="filecell">
+                      <button type="button" className="docbtn" title="Lihat detail" aria-label={`Lihat detail ${d.filename}`}
+                        onClick={() => setModal({ kind: "detail", doc: d })}><DocIcon filename={d.filename} /></button>
+                      <div>
                       <FileName name={d.filename} />
-                      {tier === 0 && <span className="small muted clip">{formatStamp(d.uploaded_at)}{history !== "operator" && `, ${by.text}`}</span>}
+                      {tier === 0 && <span className="small muted clip">{formatDate(d.uploaded_at)}{history !== "operator" && `, ${by.text}`}</span>}
                     </div></div></td>
                     {columns.slice(1).map(([key]) => <td key={key}>{{
                       category: <span className="tag t clip" title={d.category}>{d.category}</span>,
                       period: `${MONTHS[d.month - 1]} ${d.year}`,
                       nokol: <span className="num clip" title={d.nokol}>{d.nokol}</span>,
-                      company: <Clip text={d.company} />,
-                      uploaded: formatStamp(d.uploaded_at),
+                      uploaded: formatDate(d.uploaded_at),
                       npp: <Clip text={by.text} title={by.title} />,
                     }[key as string]}</td>)}
                     <td className="act">
@@ -165,6 +167,18 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
         }} />}
       </section>
 
+      {modal?.kind === "detail" && (
+        <Dialog title="Detail dokumen" onClose={() => setModal(null)}>
+          <dl className="kv">
+            <dt>Nama file</dt><dd className="wrap">{modal.doc.filename}</dd>
+            <dt>Kategori</dt><dd>{modal.doc.category}</dd>
+            <dt>Periode</dt><dd>{MONTHS[modal.doc.month - 1]} {modal.doc.year}</dd>
+            <dt>NOKOL</dt><dd>{modal.doc.nokol} - {modal.doc.company}</dd>
+            <dt>Waktu upload</dt><dd>{formatStamp(modal.doc.uploaded_at)}</dd>
+            <dt>Petugas</dt><dd>{[modal.doc.uploaded_by_npp, modal.doc.uploaded_by].filter(Boolean).join(" - ")}</dd>
+          </dl>
+        </Dialog>
+      )}
       {modal?.kind === "rename" && (
         <RenameDialog document={modal.doc} categories={categories} onClose={() => setModal(null)}
           onSaved={(filename) => { setModal(null); change(async () => undefined, `Nama disimpan: ${filename}`); }} />

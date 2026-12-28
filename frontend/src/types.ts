@@ -3,7 +3,7 @@ export interface User { id: number; username: string; full_name: string; role: R
 export interface Category { id: number; code: string; name: string; keywords: string[]; is_active: boolean }
 export interface Paged<T> { items: T[]; page: number; size: number; total: number }
 export interface Company { id: number; name: string; nokol: string[] }
-export interface Nokol { nokol: string; company_id: number; company_name: string }
+export interface Nokol { nokol: string; company_id: number; company_name: string; is_active: boolean }
 export type ItemStatus =
   | "pending_classification" | "ready" | "duplicate" | "invalid" | "queued" | "processing" | "success" | "failed" | "skipped";
 export interface Item {

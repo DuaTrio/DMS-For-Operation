@@ -175,7 +175,7 @@ def test_nokol_search_by_prefix_returns_company(admin):
     cid = _company(admin)
     admin.post("/api/master/nokol", json={"nokol": "123456789", "company_id": cid})
     items = admin.get("/api/master/nokol", params={"q": "123456789"}).json()["items"]
-    assert items == [{"nokol": "123456789", "company_id": cid, "company_name": "PT MAJU JAYA"}]
+    assert items == [{"nokol": "123456789", "company_id": cid, "company_name": "PT MAJU JAYA", "is_active": True}]
 
 
 def test_csv_import_reports_bad_rows_and_keeps_good_ones(admin):

@@ -82,7 +82,9 @@ tbody tr:last-child td{border-bottom:0}tbody tr.row:hover td{background:var(--su
 .act{width:52px;text-align:right}
 table.docs tr.day td{height:36px;padding-top:12px;padding-bottom:6px;background:var(--surface);font-weight:600;font-size:13px}.clip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 table.docs{table-layout:fixed}table.docs td{white-space:nowrap}
-.c-cat{width:128px}.c-period{width:142px}.c-nokol{width:80px}.c-company{width:156px}.c-time{width:146px}.c-npp{width:118px}table.docs .act{width:60px}
+.c-cat{width:128px}.c-period{width:142px}.c-nokol{width:80px}.c-time{width:146px}.c-npp{width:118px}table.docs .act{width:60px}
+.docbtn{flex:none;display:grid;place-items:center;padding:3px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--surface);cursor:pointer;transition:background-color .12s var(--ease),border-color .12s var(--ease)}.docbtn:hover{background:var(--tint);border-color:var(--secondary)}
+table.nokols .act{width:72px}tr.inactive td .num,tr.inactive td .clip{color:var(--muted)}
 .filecell{display:flex;align-items:center;gap:var(--s3);min-width:0}.filecell>div{min-width:0}
 .fn{overflow-wrap:anywhere;font-weight:600}.fn i{font-style:normal;color:var(--secondary);opacity:.6;font-weight:400}.fn .ext{font-weight:400;color:var(--muted)}
 .slot{display:inline-block;border:1px dashed var(--accent-ink);border-radius:var(--r-s);color:var(--accent-ink);padding:0 6px;font-weight:600;font-size:12px;line-height:18px}

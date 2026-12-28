@@ -11,6 +11,12 @@ export function formatStamp(iso: string): string {
   return `${d.getDate()} ${SHORT[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}.${pad(d.getMinutes())}`;
 }
 
+/** "27 Des 2026", tanpa jam. */
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getDate()} ${SHORT[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 /** Kelompok waktu upload. Tanggal persisnya sudah ada di tiap baris, jadi tidak diulang di sini. */
 export function dayGroup(iso: string, now = new Date()): string {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;

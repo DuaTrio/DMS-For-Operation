@@ -191,6 +191,8 @@ def rename(document_id: str, body: DocumentPatch, request: Request,
     collective = db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == body.nokol.strip()))
     if collective is None:
         raise HTTPException(422, "NOKOL belum terdaftar")
+    if not collective.is_active and collective.id != document.collective_id:
+        raise HTTPException(422, f"NOKOL {collective.nokol} nonaktif")
     label = body.label.strip()
     changed = (body.category_id, body.month, body.year, collective.id, label) != (
         document.category_id, document.period_month, document.period_year, document.collective_id, document.label or "")

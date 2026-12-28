@@ -91,6 +91,8 @@ class CollectiveNumber(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nokol: Mapped[str] = mapped_column(String(15), unique=True, index=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    # Nonaktif: tidak bisa dipakai untuk upload baru; dokumen lama tetap menunjuk ke sini.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class AuditLog(Base):

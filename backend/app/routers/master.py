@@ -2,7 +2,8 @@ import csv
 import io
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from openpyxl import Workbook
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
@@ -77,12 +78,15 @@ def list_nokol(
     q: str = "",
     page: int = 1,
     size: int = 50,
+    active_only: bool = False,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     page, size = _page(page, size)
     term = q.strip()
     stmt = select(CollectiveNumber, Company).join(Company, Company.id == CollectiveNumber.company_id)
+    if active_only:
+        stmt = stmt.where(CollectiveNumber.is_active.is_(True))
     if term:
         if term.isdigit():
             # Pencarian NOKOL: digit boleh berada di mana saja, supaya sugesti muncul saat diketik.
@@ -93,7 +97,7 @@ def list_nokol(
     rows = db.execute(stmt.order_by(
         (CollectiveNumber.nokol == term).desc(),  # yang persis sama tampil paling atas
         cast(CollectiveNumber.nokol, BigInteger), CollectiveNumber.nokol).offset((page - 1) * size).limit(size)).all()
-    items = [{"nokol": n.nokol, "company_id": c.id, "company_name": c.name} for n, c in rows]
+    items = [{"nokol": n.nokol, "company_id": c.id, "company_name": c.name, "is_active": n.is_active} for n, c in rows]
     return {"items": items, "page": page, "size": size, "total": total}
 
 
@@ -111,12 +115,94 @@ def create_nokol(
         raise HTTPException(422, problem)
     if db.get(Company, body.company_id) is None:
         raise HTTPException(422, "Perusahaan tidak ditemukan")
-    if db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == nokol)):
-        raise HTTPException(409, f"NOKOL {nokol} sudah terdaftar")
+    if existing := db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == nokol)):
+        note = "" if existing.is_active else " (nonaktif)"
+        raise HTTPException(409, f"NOKOL {nokol} sudah terdaftar{note}")
     db.add(CollectiveNumber(nokol=nokol, company_id=body.company_id))
     record(db, actor_id=actor.id, action="nokol_created", target=nokol, detail={"company_id": body.company_id}, ip=client_ip(request))
     db.commit()
     return {"nokol": nokol, "company_id": body.company_id}
+
+
+class NokolStatusIn(BaseModel):
+    is_active: bool
+
+
+@router.patch("/companies/{company_id}")
+def rename_company(
+    company_id: int,
+    body: CompanyIn,
+    request: Request,
+    actor: User = Depends(require_roles("admin", "operator")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Nama file dokumen yang sudah tersimpan sengaja tidak diubah."""
+    company = db.get(Company, company_id)
+    if company is None:
+        raise HTTPException(404, "Perusahaan tidak ditemukan")
+    name = normalize_company(body.name)
+    if len(name) < 2:
+        raise HTTPException(422, "Nama perusahaan minimal 2 karakter")
+    if name != company.name:
+        if db.scalar(select(Company).where(Company.name == name)):
+            raise HTTPException(409, f"Perusahaan {name} sudah terdaftar")
+        record(db, actor_id=actor.id, action="company_renamed", target=name,
+               detail={"before": company.name, "after": name}, ip=client_ip(request))
+        company.name = name
+        db.commit()
+    return {"id": company.id, "name": company.name}
+
+
+@router.patch("/nokol/{nokol}")
+def set_nokol_status(
+    nokol: str,
+    body: NokolStatusIn,
+    request: Request,
+    actor: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict:
+    row = db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == nokol))
+    if row is None:
+        raise HTTPException(404, "NOKOL tidak ditemukan")
+    if row.is_active != body.is_active:
+        row.is_active = body.is_active
+        record(db, actor_id=actor.id, action="nokol_activated" if body.is_active else "nokol_deactivated",
+               target=nokol, ip=client_ip(request))
+        db.commit()
+    return {"nokol": nokol, "is_active": row.is_active}
+
+
+@router.get("/nokol/export")
+def export_nokol(
+    request: Request,
+    actor: User = Depends(require_roles("admin", "operator")),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Seluruh NOKOL dan perusahaan sebagai .xlsx. Semua sel bertipe teks."""
+    rows = db.execute(
+        select(CollectiveNumber.nokol, Company.name, CollectiveNumber.is_active)
+        .join(Company, Company.id == CollectiveNumber.company_id)
+        .order_by(cast(CollectiveNumber.nokol, BigInteger), CollectiveNumber.nokol)).all()
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "NOKOL"
+    sheet.append(["NOKOL", "Perusahaan", "Status"])
+    for nokol, company, active in rows:
+        sheet.append([nokol, company, "Aktif" if active else "Nonaktif"])
+    for row in sheet.iter_rows():
+        for cell in row:
+            cell.data_type = "s"  # nama berawalan "=" tidak boleh dibaca sebagai rumus
+    sheet.freeze_panes = "A2"
+    sheet.column_dimensions["A"].width = 18
+    sheet.column_dimensions["B"].width = 48
+    sheet.column_dimensions["C"].width = 12
+    out = io.BytesIO()
+    book.save(out)
+    record(db, actor_id=actor.id, action="nokol_exported", target="nokol.xlsx",
+           detail={"rows": len(rows)}, ip=client_ip(request))
+    db.commit()
+    return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="data-nokol.xlsx"', "Cache-Control": "no-store"})
 
 
 @router.post("/nokol/import")

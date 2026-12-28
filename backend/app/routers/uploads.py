@@ -192,9 +192,12 @@ def edit_items(batch_id: str, body: ItemsPatch, request: Request,
         raise HTTPException(403, "Jenis dokumen tidak aktif")
     collective_id = None
     if body.nokol is not None:
-        collective_id = db.scalar(select(CollectiveNumber.id).where(CollectiveNumber.nokol == body.nokol.strip()))
-        if collective_id is None:
+        collective = db.scalar(select(CollectiveNumber).where(CollectiveNumber.nokol == body.nokol.strip()))
+        if collective is None:
             raise HTTPException(422, "NOKOL belum terdaftar")
+        if not collective.is_active:
+            raise HTTPException(422, f"NOKOL {collective.nokol} nonaktif")
+        collective_id = collective.id
 
     items = list(db.scalars(select(UploadItem).where(
         UploadItem.batch_id == batch.id, UploadItem.id.in_(body.item_ids)).order_by(UploadItem.seq)))

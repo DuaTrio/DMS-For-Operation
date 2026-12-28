@@ -149,6 +149,12 @@ def evaluate(db: Session, storage: StorageAdapter, settings: Settings, item: Upl
         item.message = "Jenis dokumen tidak aktif"
         return
 
+    collective = db.get(CollectiveNumber, item.collective_id)
+    if not collective.is_active:
+        item.status = "pending_classification"
+        item.message = f"NOKOL {collective.nokol} nonaktif"
+        return
+
     folder, name = free_path(db, storage, settings, item)
     item.status, item.message = "ready", None
     item.target_folder, item.proposed_filename = folder, name
