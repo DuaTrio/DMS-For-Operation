@@ -60,8 +60,8 @@ export default function App() {
             action={<a className="btn" href={`#/${allowed[0].path}`}>Buka {allowed[0].label}</a>} />
         </section>
       )}
-      {page?.path === "documents" && <Documents key={address} nokol={new URLSearchParams(query).get("nokol") ?? ""} />}
-      {page?.path === "history" && <Documents key="history" history={user.role} />}
+      {page?.path === "documents" && <Documents key={address} me={user} nokol={new URLSearchParams(query).get("nokol") ?? ""} />}
+      {page?.path === "history" && <Documents key="history" me={user} history={user.role} />}
       {page?.path === "upload" && <Upload user={user} />}
       {page?.path === "nokol" && <MasterNokol user={user} />}
       {page?.path === "categories" && <Categories />}

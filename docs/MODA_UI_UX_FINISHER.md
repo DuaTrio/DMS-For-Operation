@@ -17,7 +17,7 @@ Tidak ada perubahan skema database, endpoint, aturan role, atau dependensi.
 
 - **Kerangka:** menu samping berikon yang bisa diciutkan, header 60px, menu akun berisi Keluar.
 - **Upload Documents:** tiga tahap (Pilih file, Lengkapi nama, Simpan). Bagian nama yang kurang terlihat sebagai celah. NOKOL yang sama bisa dipakai untuk file lain yang NOKOL-nya kosong. Setelah selesai ada ringkasan dan Laporan CSV.
-- **Riwayat Upload dan Dokumen:** tabel yang sama. Riwayat punya menu aksi; Dokumen punya tombol unduh.
+- **Riwayat Upload dan Dokumen:** tabel yang sama. Keduanya punya menu aksi.
 - **Kalender:** perilaku tetap, tampilan disamakan. Pilihan cepat ada di tombol ikon.
 - **Management Nokol:** daftar di kiri, tambah satu per satu atau impor CSV di kanan, tautan ke dokumen tiap NOKOL.
 - **Kategori:** tabel dan formulir berdampingan; ubah memakai formulir yang sama.
@@ -39,7 +39,10 @@ Tidak ada perubahan skema database, endpoint, aturan role, atau dependensi.
 
 ## Struktur tabel Riwayat Upload
 
-Dokumen, Kategori, Periode Dokumen, NOKOL, Perusahaan, Waktu Upload, NPP Petugas, Aksi.
+Aksi, Dokumen, Kategori, Periode Dokumen, NOKOL, Waktu Upload, NPP Petugas. Nama perusahaan ada di Keterangan.
+
+Menu aksi: Keterangan, Ubah penamaan, Unduh, dan Hapus data (hanya di Riwayat Upload). Di Dokumen, Viewer tidak melihat Ubah penamaan, dan Operator hanya bisa memakainya untuk unggahannya sendiri, mengikuti aturan backend.
+Keterangan membuka Detail Dokumen (`components/DetailDialog.tsx`); ikon dan nama file tidak bisa diklik.
 
 - Tinggi baris 48px di semua ukuran. Teks panjang dipotong dengan elipsis, teks lengkapnya ada di tooltip.
 - Waktu memakai jam komputer pengguna, contoh `27 Des 2026, 20.14`.

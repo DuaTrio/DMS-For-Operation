@@ -2,19 +2,20 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import ActionMenu from "../components/ActionMenu";
 import Dialog from "../components/ConfirmDialog";
+import DetailDialog from "../components/DetailDialog";
 import Icon from "../components/Icon";
 import NokolAutocomplete from "../components/NokolAutocomplete";
 import PeriodFilter from "../components/PeriodFilter";
 import RenameDialog from "../components/RenameDialog";
 import { Clip, DocIcon, Empty, FileName, TableState } from "../components/ui";
 import { MONTHS } from "../lib/files";
-import { dayGroup, formatDate, formatStamp, officer } from "../lib/format";
+import { dayGroup, formatDate, officer } from "../lib/format";
 import Messages from "../lib/Messages";
 import Pager from "../lib/Pager";
 import { ALL_TIME, toQuery } from "../lib/period";
 import { useAction } from "../lib/useAction";
 import { useTier } from "../lib/useTier";
-import type { Category, DocumentRow, Paged, Role } from "../types";
+import type { Category, DocumentRow, Paged, Role, User } from "../types";
 
 const SIZE = 25;
 const EMPTY = { q: "", category_id: "", nokol: "", nokolText: "", period: ALL_TIME };
@@ -27,7 +28,7 @@ const COLUMNS = [
 type Sort = { key: string; order: "asc" | "desc" };
 
 /** `history` diisi role pengguna bila dipakai sebagai halaman Riwayat Upload; `nokol` adalah filter awal dari tautan. */
-export default function Documents({ history, nokol: initialNokol = "" }: { history?: Role; nokol?: string }) {
+export default function Documents({ me, history, nokol: initialNokol = "" }: { me: User; history?: Role; nokol?: string }) {
   // Operator hanya melihat unggahannya sendiri, jadi kolom petugas tidak perlu.
   const tier = useTier();
   const columns = COLUMNS.filter(([key, , , min]) => tier >= min && !(key === "npp" && history === "operator"));
@@ -69,6 +70,10 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
     setQuery((q) => ({ ...q, page: 1 }));
   }
 
+  // Administrator boleh mengubah semua dokumen; Operator hanya unggahannya sendiri.
+  const canRename = (d: DocumentRow) => me.role === "admin"
+    || (d.uploaded_by_npp ? d.uploaded_by_npp === me.username : d.uploaded_by === me.full_name);
+
   function download(id: string) {
     const link = document.createElement("a");
     link.href = `/api/documents/${id}/download`;
@@ -109,6 +114,7 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
 
         <table className="docs">
           <thead><tr>
+            <th className="act">Aksi</th>
             {columns.map(([key, title, width]) => (
               <th key={key} className={width} aria-sort={sort?.key === key ? (sort.order === "asc" ? "ascending" : "descending") : undefined}>
                 <button type="button" className="sort" onClick={() => toggleSort(key)}>
@@ -116,7 +122,6 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
                 </button>
               </th>
             ))}
-            <th className="act">Aksi</th>
           </tr></thead>
           <tbody>
             {!rows && <TableState cols={columns.length + 1} failed={!!error} onRetry={() => run(load)} />}
@@ -127,10 +132,19 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
                 <Fragment key={d.id}>
                   {group && (i === 0 || dayGroup(rows.items[i - 1].uploaded_at) !== group) && <tr className="day"><td colSpan={columns.length + 1}>{group}</td></tr>}
                   <tr className="row">
-                    <td><div className="filecell">
-                      <button type="button" className="docbtn" title="Lihat detail" aria-label={`Lihat detail ${d.filename}`}
-                        onClick={() => setModal({ kind: "detail", doc: d })}><DocIcon filename={d.filename} /></button>
-                      <div>
+                    <td className="act">
+                      <ActionMenu align="left" label={`Aksi untuk ${d.filename}`} actions={[
+                        { label: "Keterangan", icon: "info", run: () => setModal({ kind: "detail", doc: d }) },
+                        // Viewer hanya melihat. Aturan yang sama diperiksa backend.
+                        ...(me.role === "viewer" ? [] : [{
+                          label: "Ubah penamaan", icon: "edit" as const, run: () => setModal({ kind: "rename", doc: d }),
+                          disabled: !canRename(d) && "Hanya dokumen yang Anda upload sendiri",
+                        }]),
+                        { label: "Unduh", icon: "download", run: () => download(d.id) },
+                        ...(history ? [{ label: "Hapus data", icon: "trash" as const, danger: true, run: () => setModal({ kind: "delete", doc: d }) }] : []),
+                      ]} />
+                    </td>
+                    <td><div className="filecell"><DocIcon filename={d.filename} /><div>
                       <FileName name={d.filename} />
                       {tier === 0 && <span className="small muted clip">{formatDate(d.uploaded_at)}{history !== "operator" && `, ${by.text}`}</span>}
                     </div></div></td>
@@ -141,15 +155,6 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
                       uploaded: formatDate(d.uploaded_at),
                       npp: <Clip text={by.text} title={by.title} />,
                     }[key as string]}</td>)}
-                    <td className="act">
-                      {history ? (
-                        <ActionMenu label={`Aksi untuk ${d.filename}`} actions={[
-                          { label: "Ubah penamaan", icon: "edit", run: () => setModal({ kind: "rename", doc: d }) },
-                          { label: "Unduh", icon: "download", run: () => download(d.id) },
-                          { label: "Hapus data", icon: "trash", danger: true, run: () => setModal({ kind: "delete", doc: d }) },
-                        ]} />
-                      ) : <a className="btn quiet icon sm" href={`/api/documents/${d.id}/download`} download title="Unduh" aria-label={`Unduh ${d.filename}`}><Icon name="download" /></a>}
-                    </td>
                   </tr>
                 </Fragment>
               );
@@ -167,18 +172,7 @@ export default function Documents({ history, nokol: initialNokol = "" }: { histo
         }} />}
       </section>
 
-      {modal?.kind === "detail" && (
-        <Dialog title="Detail dokumen" onClose={() => setModal(null)}>
-          <dl className="kv">
-            <dt>Nama file</dt><dd className="wrap">{modal.doc.filename}</dd>
-            <dt>Kategori</dt><dd>{modal.doc.category}</dd>
-            <dt>Periode</dt><dd>{MONTHS[modal.doc.month - 1]} {modal.doc.year}</dd>
-            <dt>NOKOL</dt><dd>{modal.doc.nokol} - {modal.doc.company}</dd>
-            <dt>Waktu upload</dt><dd>{formatStamp(modal.doc.uploaded_at)}</dd>
-            <dt>Petugas</dt><dd>{[modal.doc.uploaded_by_npp, modal.doc.uploaded_by].filter(Boolean).join(" - ")}</dd>
-          </dl>
-        </Dialog>
-      )}
+      {modal?.kind === "detail" && <DetailDialog document={modal.doc} onClose={() => setModal(null)} />}
       {modal?.kind === "rename" && (
         <RenameDialog document={modal.doc} categories={categories} onClose={() => setModal(null)}
           onSaved={(filename) => { setModal(null); change(async () => undefined, `Nama disimpan: ${filename}`); }} />

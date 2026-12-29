@@ -6,8 +6,8 @@ import Icon, { IconName } from "./Icon";
 export interface Action { label: string; icon: IconName; run: () => void; danger?: boolean; disabled?: string | false }
 
 /** Menu tindakan. `disabled` berisi alasan yang tampil sebagai tooltip. */
-export default function ActionMenu({ label, actions, trigger, className = "btn quiet icon sm" }: {
-  label: string; actions: Action[]; trigger?: ReactNode; className?: string;
+export default function ActionMenu({ label, actions, trigger, className = "btn quiet icon sm", align = "right" }: {
+  label: string; actions: Action[]; trigger?: ReactNode; className?: string; align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -15,7 +15,7 @@ export default function ActionMenu({ label, actions, trigger, className = "btn q
   const menu = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
   useDismiss(root, open, close);
-  useFloating(button, menu, open, "right");
+  useFloating(button, menu, open, align);
   useEffect(() => { if (open) menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true }); }, [open]);
 
   function onKey(event: KeyboardEvent) {
