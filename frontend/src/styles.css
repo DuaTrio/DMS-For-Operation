@@ -164,13 +164,24 @@ dialog .two .field:last-child{grid-column:1/-1}
 .mark.loop .mark-open{animation:drawer 1.4s ease-in-out infinite}@keyframes drawer{50%{transform:translateX(-12px)}}
 
 /* Login */
-.login{height:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(400px,1fr);background:var(--surface);overflow:auto}
-.hero{background:var(--primary);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:var(--s10);padding:48px clamp(32px,5vw,72px);position:relative;overflow:hidden}
-.hero .bg{position:absolute;right:-60px;bottom:-70px;width:360px;opacity:.07;color:#fff}.hero>*:not(.bg){position:relative}
-.hero .logo{height:44px;align-self:flex-start}.hero h1{font-size:36px;line-height:44px;font-weight:600;max-width:15em;letter-spacing:-.01em}
-.hero .pitch{margin-block:auto}.hero p{margin-top:var(--s3);max-width:32em;font-size:16px;line-height:24px;color:#dde7ef}
-.gate{display:grid;place-items:center;padding:var(--s8)}.gate form{width:min(380px,100%);display:flex;flex-direction:column;gap:var(--s5)}.gate .logos{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s4)}.gate .logos img:first-child{height:28px}.gate .logos img:last-child{height:46px}
-.gate h2{font-size:28px;line-height:36px}.gate .btn.primary{min-height:44px}.gate .in{min-height:44px}.gate .withbtn .btn{top:6px}
+.login{height:100%;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(400px,1fr);background:var(--surface);overflow:hidden auto}
+.hero{background:var(--bg);display:flex;flex-direction:column;justify-content:space-between;gap:var(--s6);padding:40px 0 32px 64px;position:relative;z-index:1}
+.hero .logo{height:44px;align-self:flex-start;margin-left:-8px}.hero h1{font-size:44px;line-height:52px;font-weight:700;letter-spacing:-.025em;color:var(--primary)}.pitch p{margin-top:var(--s2);color:var(--muted);font-size:15px}
+.cabinet{display:flex;flex-direction:column;gap:12px;width:90%}
+.drawer{height:clamp(72px,12vh,112px);display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:0 32px;border-radius:12px;background:var(--primary);color:#fff;position:relative}
+.drawer b{display:block;font-size:28px;line-height:34px;font-weight:600}.drawer small{display:block;font-size:13px;color:#c6d3de}.drawer>i{flex:none;width:96px;height:14px;border-radius:7px;background:#ffffff38}
+.drawer.open{margin-top:30px;background:var(--accent);color:var(--text);transform:translateX(17%);transition:transform .35s var(--ease)}.drawer.open small{color:var(--text)}.drawer.open>i{background:#17212b55}
+.is-busy .drawer.open{transform:translateX(21%)}.is-error .drawer.open{transform:translateX(9%)}
+.tabs{position:absolute;left:28px;bottom:100%;display:flex;gap:6px;align-items:flex-end}
+.tabs span{height:26px;padding:0 14px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:#fff;color:var(--primary);font-size:12px;font-weight:600;line-height:26px;transition:height .25s var(--ease),line-height .25s var(--ease)}
+.tabs span:nth-child(2){background:#d5e0e9}.tabs span:nth-child(3){background:#e9eff4}
+.login:has(.npp:is(:focus,:valid)) .tabs span:nth-child(1),.login:has(input[autocomplete=current-password]:is(:focus,:valid)) .tabs span:nth-child(2),.is-busy .tabs span:nth-child(3){height:36px;line-height:32px}
+.hero .foot{font-size:13px;color:var(--muted)}
+.gate{display:grid;place-items:center;padding:var(--s8) 48px var(--s8) 112px}.gate form{width:min(368px,100%);display:flex;flex-direction:column;gap:var(--s5)}.gate .logos{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s4)}.gate .logos img:first-child{height:24px}.gate .logos img:last-child{height:40px}
+.gate h2{font-size:26px;line-height:34px}.gate .btn.primary{min-height:48px}.gate .in{min-height:48px}.gate .withbtn .btn{top:8px}
+.caps{margin-top:var(--s1);font-size:12px;color:var(--warn)}
+.withbtn input::-ms-reveal{display:none}
+@media(max-width:1180px) and (min-width:861px){.hero{padding-left:40px}.gate{padding:var(--s8) 32px var(--s8) 72px}.hero h1{font-size:36px;line-height:44px}.gate h2{font-size:22px;line-height:30px}}
 
 /* Layar lebih sempit */
 .dates{display:flex;flex-direction:column;gap:var(--s4)}
@@ -179,7 +190,7 @@ dialog .two .field:last-child{grid-column:1/-1}
 @media(max-width:1180px) and (min-width:681px){.side{padding:var(--s4) var(--s2);align-items:center}.side .brand span,.side .nav span,.side .fold{display:none!important}.side a.nav{width:44px;height:44px;justify-content:center;padding:0;position:relative}.side a.nav .pt{position:absolute;right:4px;top:4px;margin:0;width:6px;height:6px}.brand img.full{display:none}.brand img.sym{display:block!important}}
 .brand img.sym{display:none;height:28px;margin:0}
 .rail .side{padding:var(--s4) var(--s2);align-items:center}.rail .brand span,.rail .side .nav span,.rail .fold span{display:none!important}.rail .side a.nav{width:44px;height:44px;justify-content:center;padding:0;position:relative}.rail .side a.nav .pt{position:absolute;right:4px;top:4px;margin:0;width:6px;height:6px}.rail .brand img.full{display:none}.rail .brand img.sym{display:block}.rail .fold{align-self:center}
-@media(max-width:860px){.p2{display:none}.login{grid-template-columns:1fr;grid-template-rows:max-content 1fr}.hero{padding:var(--s6);gap:var(--s4)}.hero h1{font-size:20px;line-height:28px}.hero .logo{height:32px}.gate{place-items:start center}.hero .bg{display:none}.sect{grid-template-columns:1fr;gap:var(--s4)}}
+@media(max-width:860px){.p2{display:none}.login{grid-template-columns:1fr;grid-template-rows:max-content 1fr}.hero{padding:var(--s5) var(--s6) var(--s6);gap:var(--s4)}.hero .logo{height:34px}.hero h1{font-size:22px;line-height:28px}.pitch p,.hero .foot,.drawer small,.tabs{display:none}.cabinet{width:80%;gap:6px}.drawer{height:34px;padding:0 12px;border-radius:7px}.drawer b{font-size:13px;line-height:18px}.drawer>i{width:36px;height:6px}.drawer.open{margin-top:0}.gate{place-items:start center;padding:28px var(--s6)}.sect{grid-template-columns:1fr;gap:var(--s4)}}
 @media(max-width:860px){
   table.up thead{display:none}table.up tr.row{display:grid;grid-template-columns:44px minmax(0,1fr);border-bottom:1px solid var(--line)}table.up tr.row td{border:0;height:auto;padding:6px 12px}table.up tr.row td:not(:first-child){grid-column:2;padding-left:0}table.up tr.row td:nth-child(1){grid-row:1/5;padding-top:14px}.acts{justify-content:flex-start;margin-left:-10px}table.up tr.edit,table.up tr.edit td{display:block;height:auto}table.up tr.row td.w-act{width:auto;text-align:left}
 }
