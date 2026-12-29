@@ -1,5 +1,6 @@
 /** Ikon garis satu set, 24x24, mengikuti warna teks. */
 const PATHS = {
+  doclines: <><path d="M10 3h9v18H5V8zM10 3v5H5M8.5 11.5h7M8.5 14.5h7M8.5 17.5h7"/></>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></>,
   building: <><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2.5 21h19M8 8h3M8 12h3M8 16h3"/></>,
   upload: <><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></>,

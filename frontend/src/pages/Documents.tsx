@@ -133,7 +133,7 @@ export default function Documents({ me, history, nokol: initialNokol = "" }: { m
                   {group && (i === 0 || dayGroup(rows.items[i - 1].uploaded_at) !== group) && <tr className="day"><td colSpan={columns.length + 1}>{group}</td></tr>}
                   <tr className="row">
                     <td className="act">
-                      <ActionMenu align="left" label={`Aksi untuk ${d.filename}`} actions={[
+                      <ActionMenu align="left" trigger={<Icon name="doclines" />} label={`Aksi untuk ${d.filename}`} actions={[
                         { label: "Keterangan", icon: "info", run: () => setModal({ kind: "detail", doc: d }) },
                         // Viewer hanya melihat. Aturan yang sama diperiksa backend.
                         ...(me.role === "viewer" ? [] : [{
