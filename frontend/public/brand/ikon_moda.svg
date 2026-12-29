@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="640" height="640" role="img" aria-label="Ikon aplikasi MODA">
-  <title>Ikon aplikasi MODA</title>
-  <rect width="160" height="160" rx="34" fill="#006880"/>
-  <g transform="translate(20 30) scale(1)">
-  <path fill="#FFFFFF" d="M0 0H24L77 53L60 70L24 34V100H0Z"/>
-  <path fill="#FFFFFF" d="M120 0H96L43 53L60 70L96 34V100H120Z"/>
-  <path fill="#F05820" d="M60 36L77 53L60 70L43 53Z"/>
-  </g>
-</svg>

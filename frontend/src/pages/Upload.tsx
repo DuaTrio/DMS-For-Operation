@@ -285,9 +285,9 @@ export default function Upload({ user }: { user: User }) {
         <section className="panel intake">
           <div className={`drop${over ? " over" : ""}`} {...dropTarget}>
             <svg className="stack" viewBox="0 0 104 84" aria-hidden="true" fill="none" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-              <path d="M10 26a3 3 0 0 1 3-3h24l7 8h47a3 3 0 0 1 3 3v43a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#d3e5e8" stroke="#17707f" />
-              <g className="up"><path d="M34 8h28l10 10v40H34z" fill="#fff" stroke="#17707f" /><path d="M62 8v10h10" stroke="#17707f" /><path d="M53 48V28m0 0-7 7m7-7 7 7" stroke="#b54b0e" strokeWidth="2.2" /></g>
-              <path d="M6 46h92l-7 31a4 4 0 0 1-4 3H17a4 4 0 0 1-4-3z" fill="#e8f1f2" stroke="#17707f" />
+              <path d="M10 26a3 3 0 0 1 3-3h24l7 8h47a3 3 0 0 1 3 3v43a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3z" fill="#d5e0e9" stroke="#2b6382" />
+              <g className="up"><path d="M34 8h28l10 10v40H34z" fill="#fff" stroke="#2b6382" /><path d="M62 8v10h10" stroke="#2b6382" /><path d="M53 48V28m0 0-7 7m7-7 7 7" stroke="#b54a1a" strokeWidth="2.2" /></g>
+              <path d="M6 46h92l-7 31a4 4 0 0 1-4 3H17a4 4 0 0 1-4-3z" fill="#e9eff4" stroke="#2b6382" />
             </svg>
             <h2>{over ? "Lepaskan untuk mengunggah" : "Tarik file, folder, atau ZIP ke sini"}</h2>
             <div className="btns">{pickers}</div>

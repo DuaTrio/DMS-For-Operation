@@ -5,7 +5,7 @@ import type { User } from "../types";
 import ActionMenu from "./ActionMenu";
 import Icon from "./Icon";
 
-const RAIL_KEY = "moda-menu-ringkas";
+const RAIL_KEY = "sedia-menu-ringkas";
 
 export default function Shell({ user, path, title, crumb, action, onLogout, children }: {
   user: User; path?: string; title: string; crumb?: ReactNode; action?: ReactNode; onLogout: () => void; children: ReactNode;
@@ -31,7 +31,7 @@ export default function Shell({ user, path, title, crumb, action, onLogout, chil
     <div className={`shell${rail ? " rail" : ""}${drawer ? " nav-open" : ""}`}>
       <aside className="side" ref={side} onKeyDown={(e) => { if (e.key === "Escape" && drawer) { setDrawer(false); opener.current?.focus(); } }}>
         <a className="brand" href={`#/${pages[0].path}`}>
-          <img className="full" src="/brand/logo_moda_gelap.svg" alt="MODA" /><img className="sym" src="/brand/ikon_moda.svg" alt="MODA" />
+          <img className="full" src="/brand/logo_sedia_gelap.svg" alt="SEDIA" /><img className="sym" src="/brand/simbol_sedia_gelap.svg" alt="SEDIA" />
           <span>DMS SIMPONI DPLK</span>
         </a>
         <nav aria-label="Menu utama">

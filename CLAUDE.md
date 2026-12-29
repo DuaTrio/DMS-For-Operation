@@ -11,6 +11,12 @@ Aplikasi pusat pengelolaan dokumen perusahaan: klasifikasi otomatis, penamaan ot
 - **Frontend tahap 1–2 selesai:** login, upload massal, Master NOKOL, Kategori, Pengguna. Halaman Dokumen (cari, filter, unduh) sudah ada; Dashboard dan Tracker belum ada. Router memakai hash, tanpa pustaka tambahan. Token warna dan ukuran ada di `frontend/src/styles.css`; keputusan UI di `docs/MODA_UI_UX_FINISHER.md`.
 - Git repository lokal di branch `main`. File uji di `simulasi/0*/` tidak masuk git; buat ulang dengan `python simulasi/buat_file_uji.py`.
 
+## Identitas aplikasi
+- Nama aplikasi: **SEDIA** (Sistem Elektronik Dokumen, Informasi, dan Arsip). Selalu huruf besar; dalam kalimat tulis "aplikasi SEDIA".
+- MODA adalah aplikasi lain. Jangan memakai nama, logo, atau warna toska MODA di sini. Dokumen lama di `docs/` masih menyebut MODA.
+- Warna utama navy `#12324a`, aksen oranye `#d45c27`. Token di `frontend/src/styles.css` berlaku; tabel warna di skill `dms-ui-ux` dan `prototype/` memuat warna lama.
+- Logo ada di `frontend/public/brand/`. Laci tengah selalu bergeser ke kanan.
+
 ## Arsitektur
 Lihat `docs/01-arsitektur.md`. Pisahkan frontend, backend, database, dan storage. Modul backend: `auth`, `documents`, `classification`, `uploads`, `storage`, `jobs`, `audit`, `dashboard`, `settings`.
 

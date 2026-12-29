@@ -2,7 +2,7 @@
 
 Aplikasi web untuk mengelola dokumen operasional SIMPONI DPLK: file diunggah massal, dikenali dari nama file dan foldernya, diganti nama sesuai aturan, lalu disimpan ke folder yang rapi. Database hanya menyimpan metadata dan audit.
 
-Di tampilan aplikasi, nama yang dipakai adalah **MODA**.
+Di tampilan aplikasi, nama yang dipakai adalah **SEDIA** (Sistem Elektronik Dokumen, Informasi, dan Arsip).
 
 ## Status
 
